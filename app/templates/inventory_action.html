@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="welcome-card" style="max-width: 500px; margin: 0 auto;">
+    <h2>📦 {{ title }}</h2>
+    <p>محصول: <strong>{{ product.Name }}</strong> | موجودی فعلی: {{ product.Quantity }} {{ product.Unit }}</p>
+    
+    <form action="/inventory-action/{{ product.Id }}/{{ action_type }}" method="POST" accept-charset="UTF-8" style="text-align: right; margin-top: 20px;">
+        <div style="margin-bottom: 15px;">
+            <label for="quantity">تعداد ({{ product.Unit }}):</label><br>
+            <input type="number" id="quantity" name="quantity" required min="1" style="width: 100%; padding: 8px;">
+        </div>
+        
+        <div style="margin-bottom: 15px;">
+            <label for="note">توضیحات (اختیاری):</label><br>
+            <input type="text" id="note" name="note" style="width: 100%; padding: 8px;">
+        </div>
+        
+        <button type="submit" style="width: 100%; padding: 10px; background-color: {% if action_type == 'IN' %}#27ae60{% else %}#c0392b{% endif %}; color: white; border: none; border-radius: 5px; cursor: pointer;">
+            ثبت {{ title }}
+        </button>
+    </form>
+    <div style="text-align: center; margin-top: 15px;">
+        <a href="/dashboard" style="color: #7f8c8d; text-decoration: none;">بازگشت به داشبورد</a>
+    </div>
+</div>
+{% endblock %}

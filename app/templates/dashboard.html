@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}داشبورد{% endblock %}
+
+{% block content %}
+<div class="welcome-card">
+    <h2>📊 داشبورد مدیریت</h2>
+    <p>به داشبورد خوش آمدید {{ username }} عزیز.</p>
+    
+    <div style="text-align: center; margin: 20px 0;">
+        <a href="/add-product" style="display: inline-block; padding: 10px 20px; background-color: #27ae60; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">➕ افزودن محصول جدید</a>
+    </div>
+
+    <hr style="margin: 30px 0;">
+
+    <h3>📦 لیست محصولات</h3>
+    
+    {% if products %}
+        <table style="width: 100%; border-collapse: collapse; margin-top: 15px; text-align: right;">
+            <thead>
+                <tr style="background-color: #ecf0f1;">
+                    <th style="padding: 10px; border-bottom: 2px solid #bdc3c7;">نام محصول</th>
+                    <th style="padding: 10px; border-bottom: 2px solid #bdc3c7;">کد کالا</th>
+                    <th style="padding: 10px; border-bottom: 2px solid #bdc3c7;">موجودی</th>
+                    <th style="padding: 10px; border-bottom: 2px solid #bdc3c7;">واحد</th>
+                    <th style="padding: 10px; border-bottom: 2px solid #bdc3c7;">عملیات</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for product in products %}
+                <tr>
+                    <td style="padding: 10px; border-bottom: 1px solid #ecf0f1;">{{ product.Name }}</td>
+                    <td style="padding: 10px; border-bottom: 1px solid #ecf0f1;">{{ product.Sku or '-' }}</td>
+                    <td style="padding: 10px; border-bottom: 1px solid #ecf0f1;">
+                        {% if product.Quantity < product.MinStock %}
+                            <span style="color: red; font-weight: bold;">{{ product.Quantity }} (کم‌موجود)</span>
+                        {% else %}
+                            {{ product.Quantity }}
+                        {% endif %}
+                    </td>
+                    <td style="padding: 10px; border-bottom: 1px solid #ecf0f1;">{{ product.Unit }}</td>
+                    <td style="padding: 10px; border-bottom: 1px solid #ecf0f1;">
+                        <a href="/inventory-action/{{ product.Id }}/IN" style="background-color: #2ecc71; color: white; padding: 5px 10px; text-decoration: none; border-radius: 3px; font-size: 14px;">➕ ورود</a>
+                        <a href="/inventory-action/{{ product.Id }}/OUT" style="background-color: #e74c3c; color: white; padding: 5px 10px; text-decoration: none; border-radius: 3px; font-size: 14px;">➖ خروج</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p style="text-align: center; color: #7f8c8d; margin-top: 20px;">هیچ محصولی در انبار ثبت نشده است.</p>
+    {% endif %}
+    
+    <div style="text-align: center; margin-top: 30px;">
+        <a href="/logout" style="color: #c0392b; text-decoration: none;">🚪 خروج از حساب کاربری</a>
+    </div>
+</div>
+{% endblock %}

@@ -1,19 +1,128 @@
-from fastapi import FastAPI
-from app.database import engine, Base
-from app.routes import auth, products, inventory
+from fastapi import FastAPI, Request, Form, Depends, HTTPException, status
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from starlette.middleware.sessions import SessionMiddleware
+from app.database import engine, Base, get_db
+from app.routes import auth, products, inventory, reports
+from app.models import User, Product, Transaction
+from passlib.context import CryptContext
+from sqlalchemy.orm import Session
+import uuid
 
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(
-    title="Mini Warehouse System",
-    description="سیستم مدیریت انبار کوچک - آرش",
-    version="1.0.0"
-)
+app = FastAPI(title="Mini Warehouse System", version="1.0.0")
+app.add_middleware(SessionMiddleware, secret_key="super-secret-key-arash-12345")
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
+templates = Jinja2Templates(directory="app/templates")
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 app.include_router(auth.router)
 app.include_router(products.router)
 app.include_router(inventory.router)
+app.include_router(reports.router)
 
-@app.get("/")
-def read_root():
-    return {"message": "به سامانه انبار کوچک خوش آمدید! برای مشاهده مستندات به /docs بروید."}
+# --- صفحات ---
+@app.get("/", response_class=HTMLResponse)
+async def read_root(request: Request):
+    return templates.TemplateResponse(request=request, name="index.html", context={})
+
+@app.get("/login", response_class=HTMLResponse)
+async def login_page(request: Request):
+    return templates.TemplateResponse(request=request, name="login.html", context={})
+
+@app.post("/login", response_class=HTMLResponse)
+async def login_submit(request: Request, username: str = Form(...), password: str = Form(...), db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.Username == username).first()
+    if not user or not pwd_context.verify(password, user.PasswordHash):
+        return templates.TemplateResponse(request=request, name="login.html", context={"error": "نام کاربری یا رمز عبور اشتباه است!"})
+    
+    request.session["user_id"] = str(user.Id)
+    request.session["username"] = user.Username
+    request.session["role"] = user.Role
+    return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+
+@app.get("/logout")
+async def logout(request: Request):
+    request.session.clear()
+    return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
+
+@app.get("/dashboard", response_class=HTMLResponse)
+async def dashboard_page(request: Request, db: Session = Depends(get_db)):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    products = db.query(Product).filter(Product.IsDeleted == False).all()
+    return templates.TemplateResponse(request=request, name="dashboard.html", context={"username": request.session.get("username"), "products": products})
+
+# --- افزودن محصول ---
+@app.get("/add-product", response_class=HTMLResponse)
+async def add_product_page(request: Request):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    return templates.TemplateResponse(request=request, name="add_product.html", context={})
+
+@app.post("/add-product", response_class=HTMLResponse)
+async def add_product_submit(
+    request: Request, name: str = Form(...), sku: str = Form(None), unit: str = Form(...), 
+    quantity: int = Form(...), min_stock: int = Form(...), location: str = Form(None), db: Session = Depends(get_db)
+):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    
+    if not sku or sku.strip() == "":
+        sku = f"AUTO-{str(uuid.uuid4())[:8].upper()}"
+    
+    new_product = Product(Name=name, Sku=sku, Unit=unit, Quantity=quantity, MinStock=min_stock, Location=location)
+    db.add(new_product)
+    db.commit()
+    return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+
+# --- عملیات انبار (ورود و خروج) ---
+@app.get("/inventory-action/{product_id}/{action_type}", response_class=HTMLResponse)
+async def inventory_action_page(request: Request, product_id: str, action_type: str, db: Session = Depends(get_db)):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    product = db.query(Product).filter(Product.Id == product_id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="محصول پیدا نشد")
+    title = "ورود کالا" if action_type == "IN" else "خروج کالا"
+    return templates.TemplateResponse(request=request, name="inventory_action.html", context={"product": product, "action_type": action_type, "title": title})
+
+@app.post("/inventory-action/{product_id}/{action_type}", response_class=HTMLResponse)
+async def inventory_action_submit(
+    request: Request, product_id: str, action_type: str, 
+    quantity: int = Form(...), note: str = Form(None), db: Session = Depends(get_db)
+):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    product = db.query(Product).filter(Product.Id == product_id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="محصول پیدا نشد")
+
+    if action_type == "IN":
+        product.Quantity += quantity
+    else:
+        if product.Quantity < quantity:
+            raise HTTPException(status_code=400, detail="موجودی کافی نیست")
+        product.Quantity -= quantity
+
+    new_transaction = Transaction(ProductId=product_id, Type=action_type, Quantity=quantity, Note=note, CreatedBy=request.session["user_id"])
+    db.add(new_transaction)
+    db.commit()
+    return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+
+# --- صفحه گزارش‌ها ---
+@app.get("/reports-page", response_class=HTMLResponse)
+async def reports_page(request: Request, db: Session = Depends(get_db)):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    
+    low_stock = db.query(Product).filter(Product.Quantity < Product.MinStock, Product.IsDeleted == False).all()
+    transactions = db.query(Transaction).order_by(Transaction.CreatedAt.desc()).limit(20).all()
+    
+    return templates.TemplateResponse(
+        request=request, name="reports.html", 
+        context={"low_stock_products": low_stock, "transactions": transactions}
+    )

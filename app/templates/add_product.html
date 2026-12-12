@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}افزودن محصول{% endblock %}
+
+{% block content %}
+<div class="welcome-card" style="max-width: 500px; margin: 0 auto;">
+    <h2>➕ افزودن محصول جدید</h2>
+    
+    <!-- خط مهم: accept-charset="UTF-8" برای پشتیبانی از فارسی -->
+    <form action="/add-product" method="POST" accept-charset="UTF-8" style="text-align: right;">
+        <div style="margin-bottom: 15px;">
+            <label for="name">نام محصول:</label><br>
+            <input type="text" id="name" name="name" required style="width: 100%; padding: 8px;">
+        </div>
+        
+        <div style="margin-bottom: 15px;">
+            <label for="sku">کد کالا (SKU):</label><br>
+            <input type="text" id="sku" name="sku" style="width: 100%; padding: 8px;">
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <label for="unit">واحد شمارش:</label><br>
+            <input type="text" id="unit" name="unit" value="عدد" style="width: 100%; padding: 8px;">
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <label for="quantity">موجودی اولیه:</label><br>
+            <input type="number" id="quantity" name="quantity" value="0" style="width: 100%; padding: 8px;">
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <label for="min_stock">حداقل موجودی (هشدار):</label><br>
+            <input type="number" id="min_stock" name="min_stock" value="0" style="width: 100%; padding: 8px;">
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <label for="location">محل نگهداری:</label><br>
+            <input type="text" id="location" name="location" style="width: 100%; padding: 8px;">
+        </div>
+        
+        <button type="submit" style="width: 100%; padding: 10px; background-color: #2980b9; color: white; border: none; border-radius: 5px; cursor: pointer;">ثبت محصول</button>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}سامانه انبار{% endblock %}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <h1>📦 سامانه مدیریت انبار</h1>
+        <nav>
+            <a href="/">خانه</a> |
+            <a href="/dashboard">داشبورد</a> |
+            <a href="/reports-page">گزارش‌ها</a> |
+            <a href="/login">ورود</a>
+        </nav>
+    </header>
+    
+    <main>
+        {% block content %}
+        {% endblock %}
+    </main>
+
+    <footer>
+        <p>ساخته شده توسط بنده | با قدرت FastAPI ⚡</p>
+    </footer>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}ورود به سیستم{% endblock %}
+
+{% block content %}
+<div class="welcome-card" style="max-width: 400px; margin: 0 auto;">
+    <h2>🔑 ورود به سیستم</h2>
+    <p>برای دسترسی به داشبورد، وارد شوید.</p>
+    
+    {% if error %}
+        <p style="color: red; text-align: center; font-weight: bold;">{{ error }}</p>
+    {% endif %}
+
+    <form action="/login" method="POST" style="text-align: right;">
+        <div style="margin-bottom: 15px;">
+            <label for="username">نام کاربری:</label><br>
+            <input type="text" id="username" name="username" required style="width: 100%; padding: 8px; margin-top: 5px;">
+        </div>
+        
+        <div style="margin-bottom: 15px;">
+            <label for="password">رمز عبور:</label><br>
+            <input type="password" id="password" name="password" required style="width: 100%; padding: 8px; margin-top: 5px;">
+        </div>
+        
+        <button type="submit" style="width: 100%; padding: 10px; background-color: #2980b9; color: white; border: none; border-radius: 5px; cursor: pointer;">ورود</button>
+    </form>
+</div>
+{% endblock %}

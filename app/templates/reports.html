@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}گزارش‌ها{% endblock %}
+
+{% block content %}
+<div class="welcome-card">
+    <h2>📊 گزارش‌ها</h2>
+    
+    <!-- بخش محصولات کم‌موجودی -->
+    <div style="margin-bottom: 40px;">
+        <h3 style="color: #c0392b;">⚠️ محصولات کم‌موجود</h3>
+        {% if low_stock_products %}
+            <table style="width: 100%; border-collapse: collapse; margin-top: 15px; text-align: right;">
+                <thead>
+                    <tr style="background-color: #fadbd8;">
+                        <th style="padding: 10px; border-bottom: 2px solid #e6b0aa;">نام محصول</th>
+                        <th style="padding: 10px; border-bottom: 2px solid #e6b0aa;">موجودی فعلی</th>
+                        <th style="padding: 10px; border-bottom: 2px solid #e6b0aa;">حداقل موجودی</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for product in low_stock_products %}
+                    <tr>
+                        <td style="padding: 10px; border-bottom: 1px solid #fadbd8;">{{ product.Name }}</td>
+                        <td style="padding: 10px; border-bottom: 1px solid #fadbd8; color: red; font-weight: bold;">{{ product.Quantity }}</td>
+                        <td style="padding: 10px; border-bottom: 1px solid #fadbd8;">{{ product.MinStock }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p style="color: #27ae60;">✅ هیچ محصولی در وضعیت کم‌موجودی نیست.</p>
+        {% endif %}
+    </div>
+
+    <hr style="margin: 30px 0;">
+
+    <!-- بخش تاریخچه تراکنش‌ها -->
+    <div>
+        <h3>📜 تاریخچه تراکنش‌ها</h3>
+        {% if transactions %}
+            <table style="width: 100%; border-collapse: collapse; margin-top: 15px; text-align: right;">
+                <thead>
+                    <tr style="background-color: #ecf0f1;">
+                        <th style="padding: 10px; border-bottom: 2px solid #bdc3c7;">تاریخ</th>
+                        <th style="padding: 10px; border-bottom: 2px solid #bdc3c7;">نوع</th>
+                        <th style="padding: 10px; border-bottom: 2px solid #bdc3c7;">مقدار</th>
+                        <th style="padding: 10px; border-bottom: 2px solid #bdc3c7;">توضیحات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in transactions %}
+                    <tr>
+                        <td style="padding: 10px; border-bottom: 1px solid #ecf0f1;">{{ t.CreatedAt.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td style="padding: 10px; border-bottom: 1px solid #ecf0f1;">
+                            {% if t.Type == 'IN' %}
+                                <span style="color: #27ae60; font-weight: bold;">ورود</span>
+                            {% else %}
+                                <span style="color: #c0392b; font-weight: bold;">خروج</span>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 10px; border-bottom: 1px solid #ecf0f1;">{{ t.Quantity }}</td>
+                        <td style="padding: 10px; border-bottom: 1px solid #ecf0f1;">{{ t.Note or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p style="color: #7f8c8d;">هنوز هیچ تراکنشی ثبت نشده است.</p>
+        {% endif %}
+    </div>
+    
+    <div style="text-align: center; margin-top: 30px;">
+        <a href="/dashboard" style="color: #2980b9; text-decoration: none;">بازگشت به داشبورد</a>
+    </div>
+</div>
+{% endblock %}
