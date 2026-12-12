@@ -60,12 +60,31 @@ async def logout(request: Request):
     request.session.clear()
     return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
 
+# --- داشبورد با صفحه‌بندی (با order_by) ---
 @app.get("/dashboard", response_class=HTMLResponse)
-async def dashboard_page(request: Request, db: Session = Depends(get_db)):
+async def dashboard_page(request: Request, page: int = 1, db: Session = Depends(get_db)):
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
-    products = db.query(Product).filter(Product.IsDeleted == False).all()
-    return templates.TemplateResponse(request=request, name="dashboard.html", context={"username": request.session.get("username"), "products": products})
+    
+    per_page = 5
+    total_products = db.query(Product).filter(Product.IsDeleted == False).count()
+    total_pages = (total_products + per_page - 1) // per_page
+    if total_pages == 0:
+        total_pages = 1
+    
+    # --- اضافه شدن order_by برای سازگاری با SQL Server ---
+    products = db.query(Product).filter(Product.IsDeleted == False).order_by(Product.CreatedAt.desc()).offset((page - 1) * per_page).limit(per_page).all()
+    
+    return templates.TemplateResponse(
+        request=request, 
+        name="dashboard.html", 
+        context={
+            "username": request.session.get("username"), 
+            "products": products,
+            "page": page,
+            "total_pages": total_pages
+        }
+    )
 
 # --- افزودن محصول ---
 @app.get("/add-product", response_class=HTMLResponse)

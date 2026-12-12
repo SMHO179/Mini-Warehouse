@@ -7,15 +7,17 @@
 - افزودن و مدیریت محصولات
 - ثبت ورود و خروج کالا (با جلوگیری از منفی شدن موجودی)
 - گزارش‌گیری از محصولات کم‌موجود و تاریخچه تراکنش‌ها
-- رابط کاربری ساده و زیبا (HTML/CSS)
+- رابط کاربری ساده و راست‌چین (HTML/CSS)
 
 ## پیش‌نیازها
 - Python 3.10+
 - SQL Server Express
 - ODBC Driver 17 for SQL Server
+- Docker (اختیاری، برای اجرای آسان‌تر)
 
 ## نحوه نصب و اجرا
-۱. کلون کردن پروژه:
+
+### روش اول: اجرا با Docker (پیشنهادی)
+اگر Docker Desktop را نصب دارید، فقط کافیست دستور زیر را در ریشه پروژه اجرا کنید:
 ```bash
-git clone https://github.com/arashjunior7-hub/Mini-Warehouse.git
-cd Mini-Warehouse
+docker-compose up --build

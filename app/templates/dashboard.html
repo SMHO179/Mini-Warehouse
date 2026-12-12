@@ -47,6 +47,20 @@
                 {% endfor %}
             </tbody>
         </table>
+
+        <!-- دکمه‌های صفحه‌بندی -->
+        <div style="text-align: center; margin-top: 20px;">
+            {% if page > 1 %}
+                <a href="/dashboard?page={{ page - 1 }}" style="padding: 8px 15px; background-color: #3498db; color: white; text-decoration: none; border-radius: 5px; margin: 0 5px;">&laquo; قبلی</a>
+            {% endif %}
+            
+            <span style="margin: 0 10px; font-weight: bold;">صفحه {{ page }} از {{ total_pages }}</span>
+            
+            {% if page < total_pages %}
+                <a href="/dashboard?page={{ page + 1 }}" style="padding: 8px 15px; background-color: #3498db; color: white; text-decoration: none; border-radius: 5px; margin: 0 5px;">بعدی &raquo;</a>
+            {% endif %}
+        </div>
+
     {% else %}
         <p style="text-align: center; color: #7f8c8d; margin-top: 20px;">هیچ محصولی در انبار ثبت نشده است.</p>
     {% endif %}
