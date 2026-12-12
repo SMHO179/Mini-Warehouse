@@ -1,3 +1,4 @@
+import os
 from fastapi import FastAPI, Request, Form, Depends, HTTPException, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -9,11 +10,18 @@ from app.models import User, Product, Transaction
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 import uuid
+from dotenv import load_dotenv
+
+load_dotenv()
 
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Mini Warehouse System", version="1.0.0")
-app.add_middleware(SessionMiddleware, secret_key="super-secret-key-arash-12345")
+
+# --- خواندن کلید مخفی از فایل .env ---
+secret_key = os.getenv("SECRET_KEY", "fallback-secret-key")
+app.add_middleware(SessionMiddleware, secret_key=secret_key)
+
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
 

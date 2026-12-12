@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Product, Transaction
+from app.auth_utils import get_current_user
 from pydantic import BaseModel
 from uuid import UUID
 
@@ -14,7 +15,7 @@ class InventoryAction(BaseModel):
     created_by: UUID
 
 @router.post("/in")
-def stock_in(action: InventoryAction, db: Session = Depends(get_db)):
+def stock_in(action: InventoryAction, db: Session = Depends(get_db), user_id: str = Depends(get_current_user)):
     product = db.query(Product).filter(Product.Id == action.product_id, Product.IsDeleted == False).first()
     if not product:
         raise HTTPException(status_code=404, detail="محصول پیدا نشد")
@@ -29,7 +30,7 @@ def stock_in(action: InventoryAction, db: Session = Depends(get_db)):
     return {"message": "کالا با موفقیت وارد انبار شد", "new_quantity": product.Quantity}
 
 @router.post("/out")
-def stock_out(action: InventoryAction, db: Session = Depends(get_db)):
+def stock_out(action: InventoryAction, db: Session = Depends(get_db), user_id: str = Depends(get_current_user)):
     product = db.query(Product).filter(Product.Id == action.product_id, Product.IsDeleted == False).first()
     if not product:
         raise HTTPException(status_code=404, detail="محصول پیدا نشد")
