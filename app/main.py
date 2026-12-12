@@ -64,11 +64,14 @@ async def logout(request: Request):
     request.session.clear()
     return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- داشبورد ---
+# --- داشبورد با هشدار کم‌موجودی ---
 @app.get("/dashboard", response_class=HTMLResponse)
 async def dashboard_page(request: Request, page: int = 1, search: str = "", db: Session = Depends(get_db)):
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    
+    # محاسبه تعداد محصولات کم‌موجود برای هشدار
+    low_stock_count = db.query(Product).filter(Product.Quantity < Product.MinStock, Product.IsDeleted == False).count()
     
     per_page = 5
     query = db.query(Product).options(joinedload(Product.category)).filter(Product.IsDeleted == False)
@@ -98,7 +101,8 @@ async def dashboard_page(request: Request, page: int = 1, search: str = "", db: 
             "page": page,
             "total_pages": total_pages,
             "search": search,
-            "role": request.session.get("role")
+            "role": request.session.get("role"),
+            "low_stock_count": low_stock_count
         }
     )
 

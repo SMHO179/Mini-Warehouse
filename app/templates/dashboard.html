@@ -6,7 +6,15 @@
 <div class="welcome-card">
     <h2>📊 داشبورد مدیریت</h2>
     <p>به داشبورد خوش آمدید {{ username }} عزیز.</p>
-    
+
+    <!-- هشدار کم‌موجودی -->
+    {% if low_stock_count > 0 %}
+        <div style="background-color: #f8d7da; color: #721c24; padding: 15px; border-radius: 5px; margin: 20px 0; border: 1px solid #f5c6cb; text-align: right;">
+            ⚠️ <strong>هشدار!</strong> تعداد {{ low_stock_count }} محصول دارای موجودی کمتر از حد مجاز هستند. 
+            <a href="/reports-page" style="color: #721c24; text-decoration: underline; font-weight: bold;">مشاهده لیست</a>
+        </div>
+    {% endif %}
+
     <div style="text-align: center; margin: 20px 0;">
         <a href="/add-product" style="display: inline-block; padding: 10px 20px; background-color: #27ae60; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">➕ افزودن محصول جدید</a>
     </div>
