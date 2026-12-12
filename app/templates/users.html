@@ -41,6 +41,12 @@
                                 {% if user.IsActive %}غیرفعال کردن{% else %}فعال کردن{% endif %}
                             </button>
                         </form>
+                        
+                        {% if user.Id|string != current_user_id %}
+                            <form action="/delete-user/{{ user.Id }}" method="POST" style="display: inline;" onsubmit="return confirm('آیا از حذف این کاربر مطمئن هستید؟');">
+                                <button type="submit" style="padding: 5px 10px; border: none; border-radius: 3px; cursor: pointer; background-color: #c0392b; color: white;">حذف</button>
+                            </form>
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}

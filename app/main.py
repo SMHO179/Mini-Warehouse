@@ -64,13 +64,12 @@ async def logout(request: Request):
     request.session.clear()
     return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- داشبورد با هشدار کم‌موجودی ---
+# --- داشبورد ---
 @app.get("/dashboard", response_class=HTMLResponse)
 async def dashboard_page(request: Request, page: int = 1, search: str = "", db: Session = Depends(get_db)):
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
     
-    # محاسبه تعداد محصولات کم‌موجود برای هشدار
     low_stock_count = db.query(Product).filter(Product.Quantity < Product.MinStock, Product.IsDeleted == False).count()
     
     per_page = 5
@@ -132,13 +131,13 @@ async def add_category_submit(request: Request, name: str = Form(...), descripti
         )
     return RedirectResponse(url="/categories", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- مدیریت کاربران (فقط ادمین) ---
+# --- مدیریت کاربران ---
 @app.get("/users", response_class=HTMLResponse)
 async def users_page(request: Request, db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
     users = db.query(User).all()
-    return templates.TemplateResponse(request=request, name="users.html", context={"users": users})
+    return templates.TemplateResponse(request=request, name="users.html", context={"users": users, "current_user_id": request.session.get("user_id")})
 
 @app.get("/add-user", response_class=HTMLResponse)
 async def add_user_page(request: Request, admin: bool = Depends(require_admin)):
@@ -182,6 +181,22 @@ async def toggle_user_status(request: Request, user_id: str, db: Session = Depen
         raise HTTPException(status_code=400, detail="شما نمی‌توانید وضعیت حساب خودتان را تغییر دهید.")
     
     user.IsActive = not user.IsActive
+    db.commit()
+    return RedirectResponse(url="/users", status_code=status.HTTP_303_SEE_OTHER)
+
+@app.post("/delete-user/{user_id}")
+async def delete_user(request: Request, user_id: str, db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    
+    user = db.query(User).filter(User.Id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="کاربر پیدا نشد")
+    
+    if str(user.Id) == request.session.get("user_id"):
+        raise HTTPException(status_code=400, detail="شما نمی‌توانید حساب کاربری خودتان را حذف کنید.")
+    
+    db.delete(user)
     db.commit()
     return RedirectResponse(url="/users", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -268,7 +283,7 @@ async def edit_product_submit(
     
     return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- حذف محصول (فقط ادمین) ---
+# --- حذف محصول ---
 @app.post("/delete-product/{product_id}")
 async def delete_product_submit(request: Request, product_id: str, db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
     if "user_id" not in request.session:
@@ -285,7 +300,7 @@ async def delete_product_submit(request: Request, product_id: str, db: Session =
     db.commit()
     return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- عملیات انبار (ورود و خروج) ---
+# --- عملیات انبار ---
 @app.get("/inventory-action/{product_id}/{action_type}", response_class=HTMLResponse)
 async def inventory_action_page(request: Request, product_id: str, action_type: str, db: Session = Depends(get_db)):
     if "user_id" not in request.session:
@@ -333,42 +348,27 @@ async def reports_page(request: Request, db: Session = Depends(get_db)):
         context={"low_stock_products": low_stock, "transactions": transactions}
     )
 
-# --- خروجی CSV برای محصولات کم‌موجود ---
+# --- خروجی CSV ---
 @app.get("/export-low-stock")
 async def export_low_stock(db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
     low_stock = db.query(Product).filter(Product.Quantity < Product.MinStock, Product.IsDeleted == False).all()
-    
     output = io.StringIO()
     output.write('\ufeff')
     writer = csv.writer(output)
     writer.writerow(["نام محصول", "کد کالا", "موجودی فعلی", "حداقل موجودی", "واحد"])
-    
     for p in low_stock:
         writer.writerow([p.Name, p.Sku, p.Quantity, p.MinStock, p.Unit])
-    
     output.seek(0)
-    return StreamingResponse(
-        iter([output.getvalue()]), 
-        media_type="text/csv", 
-        headers={"Content-Disposition": "attachment; filename=low_stock_report.csv"}
-    )
+    return StreamingResponse(iter([output.getvalue()]), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=low_stock_report.csv"})
 
-# --- خروجی CSV برای تراکنش‌ها ---
 @app.get("/export-transactions")
 async def export_transactions(db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
     transactions = db.query(Transaction).order_by(Transaction.CreatedAt.desc()).all()
-    
     output = io.StringIO()
     output.write('\ufeff')
     writer = csv.writer(output)
     writer.writerow(["تاریخ", "نوع تراکنش", "مقدار", "توضیحات"])
-    
     for t in transactions:
         writer.writerow([t.CreatedAt.strftime('%Y-%m-%d %H:%M'), t.Type, t.Quantity, t.Note or ''])
-    
     output.seek(0)
-    return StreamingResponse(
-        iter([output.getvalue()]), 
-        media_type="text/csv", 
-        headers={"Content-Disposition": "attachment; filename=transactions_report.csv"}
-    )
+    return StreamingResponse(iter([output.getvalue()]), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=transactions_report.csv"})
