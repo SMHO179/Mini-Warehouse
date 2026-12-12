@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}افزودن کاربر{% endblock %}
+
+{% block content %}
+<div class="welcome-card" style="max-width: 500px; margin: 0 auto;">
+    <h2>➕ افزودن کاربر جدید</h2>
+    
+    {% if error %}
+        <p style="color: red; text-align: center; font-weight: bold; margin-bottom: 15px;">{{ error }}</p>
+    {% endif %}
+
+    <form action="/add-user" method="POST" accept-charset="UTF-8" style="text-align: right;">
+        <div style="margin-bottom: 15px;">
+            <label for="username">نام کاربری:</label><br>
+            <input type="text" id="username" name="username" required style="width: 100%; padding: 8px;">
+        </div>
+        
+        <div style="margin-bottom: 15px;">
+            <label for="password">رمز عبور:</label><br>
+            <input type="password" id="password" name="password" required style="width: 100%; padding: 8px;">
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <label for="role">نقش:</label><br>
+            <select id="role" name="role" style="width: 100%; padding: 8px;">
+                <option value="staff">کارمند (staff)</option>
+                <option value="admin">مدیر (admin)</option>
+            </select>
+        </div>
+        
+        <button type="submit" style="width: 100%; padding: 10px; background-color: #2980b9; color: white; border: none; border-radius: 5px; cursor: pointer;">ثبت کاربر</button>
+    </form>
+    <div style="text-align: center; margin-top: 15px;">
+        <a href="/users" style="color: #7f8c8d; text-decoration: none;">بازگشت به لیست کاربران</a>
+    </div>
+</div>
+{% endblock %}

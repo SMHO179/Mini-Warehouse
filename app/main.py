@@ -128,6 +128,59 @@ async def add_category_submit(request: Request, name: str = Form(...), descripti
         )
     return RedirectResponse(url="/categories", status_code=status.HTTP_303_SEE_OTHER)
 
+# --- مدیریت کاربران (فقط ادمین) ---
+@app.get("/users", response_class=HTMLResponse)
+async def users_page(request: Request, db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    users = db.query(User).all()
+    return templates.TemplateResponse(request=request, name="users.html", context={"users": users})
+
+@app.get("/add-user", response_class=HTMLResponse)
+async def add_user_page(request: Request, admin: bool = Depends(require_admin)):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    return templates.TemplateResponse(request=request, name="add_user.html", context={})
+
+@app.post("/add-user", response_class=HTMLResponse)
+async def add_user_submit(
+    request: Request, username: str = Form(...), password: str = Form(...), 
+    role: str = Form(...), db: Session = Depends(get_db), admin: bool = Depends(require_admin)
+):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    
+    hashed_password = pwd_context.hash(password)
+    new_user = User(Username=username, PasswordHash=hashed_password, Role=role, IsActive=True)
+    
+    try:
+        db.add(new_user)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return templates.TemplateResponse(
+            request=request, name="add_user.html", 
+            context={"error": "این نام کاربری قبلاً ثبت شده است."}
+        )
+    
+    return RedirectResponse(url="/users", status_code=status.HTTP_303_SEE_OTHER)
+
+@app.post("/toggle-user-status/{user_id}")
+async def toggle_user_status(request: Request, user_id: str, db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    
+    user = db.query(User).filter(User.Id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="کاربر پیدا نشد")
+    
+    if str(user.Id) == request.session.get("user_id"):
+        raise HTTPException(status_code=400, detail="شما نمی‌توانید وضعیت حساب خودتان را تغییر دهید.")
+    
+    user.IsActive = not user.IsActive
+    db.commit()
+    return RedirectResponse(url="/users", status_code=status.HTTP_303_SEE_OTHER)
+
 # --- افزودن محصول ---
 @app.get("/add-product", response_class=HTMLResponse)
 async def add_product_page(request: Request, db: Session = Depends(get_db)):
@@ -276,13 +329,12 @@ async def reports_page(request: Request, db: Session = Depends(get_db)):
         context={"low_stock_products": low_stock, "transactions": transactions}
     )
 
-# --- خروجی CSV برای محصولات کم‌موجود (با پشتیبانی از فارسی) ---
+# --- خروجی CSV برای محصولات کم‌موجود ---
 @app.get("/export-low-stock")
 async def export_low_stock(db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
     low_stock = db.query(Product).filter(Product.Quantity < Product.MinStock, Product.IsDeleted == False).all()
     
     output = io.StringIO()
-    # اضافه کردن BOM برای تشخیص UTF-8 توسط اکسل
     output.write('\ufeff')
     writer = csv.writer(output)
     writer.writerow(["نام محصول", "کد کالا", "موجودی فعلی", "حداقل موجودی", "واحد"])
@@ -297,13 +349,12 @@ async def export_low_stock(db: Session = Depends(get_db), admin: bool = Depends(
         headers={"Content-Disposition": "attachment; filename=low_stock_report.csv"}
     )
 
-# --- خروجی CSV برای تراکنش‌ها (با پشتیبانی از فارسی) ---
+# --- خروجی CSV برای تراکنش‌ها ---
 @app.get("/export-transactions")
 async def export_transactions(db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
     transactions = db.query(Transaction).order_by(Transaction.CreatedAt.desc()).all()
     
     output = io.StringIO()
-    # اضافه کردن BOM برای تشخیص UTF-8 توسط اکسل
     output.write('\ufeff')
     writer = csv.writer(output)
     writer.writerow(["تاریخ", "نوع تراکنش", "مقدار", "توضیحات"])
