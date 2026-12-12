@@ -14,7 +14,16 @@
     <hr style="margin: 30px 0;">
 
     <h3>📦 لیست محصولات</h3>
-    
+
+    <!-- فرم جستجو -->
+    <form action="/dashboard" method="GET" style="margin-bottom: 15px; display: flex; gap: 10px;">
+        <input type="text" name="search" value="{{ search }}" placeholder="جستجو بر اساس نام، کد کالا یا محل نگهداری..." style="flex: 1; padding: 10px; border: 1px solid #bdc3c7; border-radius: 5px;">
+        <button type="submit" style="padding: 10px 20px; background-color: #3498db; color: white; border: none; border-radius: 5px; cursor: pointer;">جستجو</button>
+        {% if search %}
+            <a href="/dashboard" style="padding: 10px 20px; background-color: #95a5a6; color: white; text-decoration: none; border-radius: 5px;">پاک کردن</a>
+        {% endif %}
+    </form>
+
     {% if products %}
         <table style="width: 100%; border-collapse: collapse; margin-top: 15px; text-align: right;">
             <thead>
@@ -51,18 +60,18 @@
         <!-- دکمه‌های صفحه‌بندی -->
         <div style="text-align: center; margin-top: 20px;">
             {% if page > 1 %}
-                <a href="/dashboard?page={{ page - 1 }}" style="padding: 8px 15px; background-color: #3498db; color: white; text-decoration: none; border-radius: 5px; margin: 0 5px;">&laquo; قبلی</a>
+                <a href="/dashboard?page={{ page - 1 }}&search={{ search }}" style="padding: 8px 15px; background-color: #3498db; color: white; text-decoration: none; border-radius: 5px; margin: 0 5px;">&laquo; قبلی</a>
             {% endif %}
             
             <span style="margin: 0 10px; font-weight: bold;">صفحه {{ page }} از {{ total_pages }}</span>
             
             {% if page < total_pages %}
-                <a href="/dashboard?page={{ page + 1 }}" style="padding: 8px 15px; background-color: #3498db; color: white; text-decoration: none; border-radius: 5px; margin: 0 5px;">بعدی &raquo;</a>
+                <a href="/dashboard?page={{ page + 1 }}&search={{ search }}" style="padding: 8px 15px; background-color: #3498db; color: white; text-decoration: none; border-radius: 5px; margin: 0 5px;">بعدی &raquo;</a>
             {% endif %}
         </div>
 
     {% else %}
-        <p style="text-align: center; color: #7f8c8d; margin-top: 20px;">هیچ محصولی در انبار ثبت نشده است.</p>
+        <p style="text-align: center; color: #7f8c8d; margin-top: 20px;">هیچ محصولی یافت نشد.</p>
     {% endif %}
     
     <div style="text-align: center; margin-top: 30px;">

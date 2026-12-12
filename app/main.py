@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 import uuid
 from dotenv import load_dotenv
+from sqlalchemy import or_
 
 load_dotenv()
 
@@ -60,20 +61,30 @@ async def logout(request: Request):
     request.session.clear()
     return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- داشبورد با صفحه‌بندی (با order_by) ---
+# --- داشبورد با صفحه‌بندی و جستجو ---
 @app.get("/dashboard", response_class=HTMLResponse)
-async def dashboard_page(request: Request, page: int = 1, db: Session = Depends(get_db)):
+async def dashboard_page(request: Request, page: int = 1, search: str = "", db: Session = Depends(get_db)):
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
     
     per_page = 5
-    total_products = db.query(Product).filter(Product.IsDeleted == False).count()
+    query = db.query(Product).filter(Product.IsDeleted == False)
+    
+    if search:
+        query = query.filter(
+            or_(
+                Product.Name.contains(search),
+                Product.Sku.contains(search),
+                Product.Location.contains(search)
+            )
+        )
+    
+    total_products = query.count()
     total_pages = (total_products + per_page - 1) // per_page
     if total_pages == 0:
         total_pages = 1
     
-    # --- اضافه شدن order_by برای سازگاری با SQL Server ---
-    products = db.query(Product).filter(Product.IsDeleted == False).order_by(Product.CreatedAt.desc()).offset((page - 1) * per_page).limit(per_page).all()
+    products = query.order_by(Product.CreatedAt.desc()).offset((page - 1) * per_page).limit(per_page).all()
     
     return templates.TemplateResponse(
         request=request, 
@@ -82,7 +93,8 @@ async def dashboard_page(request: Request, page: int = 1, db: Session = Depends(
             "username": request.session.get("username"), 
             "products": products,
             "page": page,
-            "total_pages": total_pages
+            "total_pages": total_pages,
+            "search": search
         }
     )
 
