@@ -1,6 +1,6 @@
 import os
 from fastapi import FastAPI, Request, Form, Depends, HTTPException, status
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
@@ -12,6 +12,8 @@ from passlib.context import CryptContext
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.exc import IntegrityError
 import uuid
+import io
+import csv
 from dotenv import load_dotenv
 from sqlalchemy import or_
 
@@ -272,4 +274,46 @@ async def reports_page(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse(
         request=request, name="reports.html", 
         context={"low_stock_products": low_stock, "transactions": transactions}
+    )
+
+# --- خروجی CSV برای محصولات کم‌موجود (با پشتیبانی از فارسی) ---
+@app.get("/export-low-stock")
+async def export_low_stock(db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
+    low_stock = db.query(Product).filter(Product.Quantity < Product.MinStock, Product.IsDeleted == False).all()
+    
+    output = io.StringIO()
+    # اضافه کردن BOM برای تشخیص UTF-8 توسط اکسل
+    output.write('\ufeff')
+    writer = csv.writer(output)
+    writer.writerow(["نام محصول", "کد کالا", "موجودی فعلی", "حداقل موجودی", "واحد"])
+    
+    for p in low_stock:
+        writer.writerow([p.Name, p.Sku, p.Quantity, p.MinStock, p.Unit])
+    
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]), 
+        media_type="text/csv", 
+        headers={"Content-Disposition": "attachment; filename=low_stock_report.csv"}
+    )
+
+# --- خروجی CSV برای تراکنش‌ها (با پشتیبانی از فارسی) ---
+@app.get("/export-transactions")
+async def export_transactions(db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
+    transactions = db.query(Transaction).order_by(Transaction.CreatedAt.desc()).all()
+    
+    output = io.StringIO()
+    # اضافه کردن BOM برای تشخیص UTF-8 توسط اکسل
+    output.write('\ufeff')
+    writer = csv.writer(output)
+    writer.writerow(["تاریخ", "نوع تراکنش", "مقدار", "توضیحات"])
+    
+    for t in transactions:
+        writer.writerow([t.CreatedAt.strftime('%Y-%m-%d %H:%M'), t.Type, t.Quantity, t.Note or ''])
+    
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]), 
+        media_type="text/csv", 
+        headers={"Content-Disposition": "attachment; filename=transactions_report.csv"}
     )

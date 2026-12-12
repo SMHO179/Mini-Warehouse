@@ -8,7 +8,10 @@
     
     <!-- بخش محصولات کم‌موجودی -->
     <div style="margin-bottom: 40px;">
-        <h3 style="color: #c0392b;">⚠️ محصولات کم‌موجود</h3>
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="color: #c0392b; margin: 0;">⚠️ محصولات کم‌موجود</h3>
+            <a href="/export-low-stock" style="padding: 8px 15px; background-color: #27ae60; color: white; text-decoration: none; border-radius: 5px; font-size: 14px;">📥 دانلود CSV</a>
+        </div>
         {% if low_stock_products %}
             <table style="width: 100%; border-collapse: collapse; margin-top: 15px; text-align: right;">
                 <thead>
@@ -37,7 +40,10 @@
 
     <!-- بخش تاریخچه تراکنش‌ها -->
     <div>
-        <h3>📜 تاریخچه تراکنش‌ها</h3>
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="margin: 0;">📜 تاریخچه تراکنش‌ها</h3>
+            <a href="/export-transactions" style="padding: 8px 15px; background-color: #27ae60; color: white; text-decoration: none; border-radius: 5px; font-size: 14px;">📥 دانلود CSV</a>
+        </div>
         {% if transactions %}
             <table style="width: 100%; border-collapse: collapse; margin-top: 15px; text-align: right;">
                 <thead>
