@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}مدیریت دسته‌بندی‌ها{% endblock %}
+
+{% block content %}
+<div class="welcome-card">
+    <h2>📂 مدیریت دسته‌بندی‌ها</h2>
+    
+    {% if error %}
+        <p style="color: red; text-align: center; font-weight: bold; margin-bottom: 15px;">{{ error }}</p>
+    {% endif %}
+
+    <!-- فرم افزودن دسته‌بندی -->
+    <form action="/categories" method="POST" accept-charset="UTF-8" style="margin-bottom: 30px; text-align: right;">
+        <div style="margin-bottom: 10px;">
+            <label for="name">نام دسته‌بندی:</label><br>
+            <input type="text" id="name" name="name" required style="width: 100%; padding: 8px;">
+        </div>
+        <div style="margin-bottom: 10px;">
+            <label for="description">توضیحات (اختیاری):</label><br>
+            <input type="text" id="description" name="description" style="width: 100%; padding: 8px;">
+        </div>
+        <button type="submit" style="padding: 10px 20px; background-color: #2980b9; color: white; border: none; border-radius: 5px; cursor: pointer;">افزودن دسته‌بندی</button>
+    </form>
+
+    <hr>
+
+    <!-- لیست دسته‌بندی‌ها -->
+    <h3>لیست دسته‌بندی‌ها</h3>
+    {% if categories %}
+        <table style="width: 100%; border-collapse: collapse; margin-top: 15px; text-align: right;">
+            <thead>
+                <tr style="background-color: #ecf0f1;">
+                    <th style="padding: 10px; border-bottom: 2px solid #bdc3c7;">نام</th>
+                    <th style="padding: 10px; border-bottom: 2px solid #bdc3c7;">توضیحات</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for cat in categories %}
+                <tr>
+                    <td style="padding: 10px; border-bottom: 1px solid #ecf0f1;">{{ cat.Name }}</td>
+                    <td style="padding: 10px; border-bottom: 1px solid #ecf0f1;">{{ cat.Description or '-' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p style="color: #7f8c8d;">هیچ دسته‌بندی ثبت نشده است.</p>
+    {% endif %}
+    
+    <div style="text-align: center; margin-top: 30px;">
+        <a href="/dashboard" style="color: #2980b9; text-decoration: none;">بازگشت به داشبورد</a>
+    </div>
+</div>
+{% endblock %}

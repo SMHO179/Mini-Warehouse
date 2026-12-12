@@ -21,6 +21,17 @@
             <input type="text" id="sku" name="sku" style="width: 100%; padding: 8px;">
         </div>
 
+        <!-- کادر انتخاب دسته‌بندی -->
+        <div style="margin-bottom: 15px;">
+            <label for="category_id">دسته‌بندی:</label><br>
+            <select id="category_id" name="category_id" style="width: 100%; padding: 8px;">
+                <option value="">بدون دسته‌بندی</option>
+                {% for cat in categories %}
+                    <option value="{{ cat.Id }}">{{ cat.Name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
         <div style="margin-bottom: 15px;">
             <label for="unit">واحد شمارش:</label><br>
             <input type="text" id="unit" name="unit" value="عدد" style="width: 100%; padding: 8px;">

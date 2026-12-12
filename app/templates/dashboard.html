@@ -29,6 +29,7 @@
             <thead>
                 <tr style="background-color: #ecf0f1;">
                     <th style="padding: 10px; border-bottom: 2px solid #bdc3c7;">نام محصول</th>
+                    <th style="padding: 10px; border-bottom: 2px solid #bdc3c7;">دسته‌بندی</th>
                     <th style="padding: 10px; border-bottom: 2px solid #bdc3c7;">کد کالا</th>
                     <th style="padding: 10px; border-bottom: 2px solid #bdc3c7;">موجودی</th>
                     <th style="padding: 10px; border-bottom: 2px solid #bdc3c7;">واحد</th>
@@ -39,6 +40,7 @@
                 {% for product in products %}
                 <tr>
                     <td style="padding: 10px; border-bottom: 1px solid #ecf0f1;">{{ product.Name }}</td>
+                    <td style="padding: 10px; border-bottom: 1px solid #ecf0f1;">{{ product.category.Name if product.category else '-' }}</td>
                     <td style="padding: 10px; border-bottom: 1px solid #ecf0f1;">{{ product.Sku or '-' }}</td>
                     <td style="padding: 10px; border-bottom: 1px solid #ecf0f1;">
                         {% if product.Quantity < product.MinStock %}

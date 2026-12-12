@@ -6,9 +6,9 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 from app.database import engine, Base, get_db
 from app.routes import auth, products, inventory, reports
-from app.models import User, Product, Transaction
+from app.models import User, Product, Transaction, Category
 from passlib.context import CryptContext
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.exc import IntegrityError
 import uuid
 from dotenv import load_dotenv
@@ -61,14 +61,15 @@ async def logout(request: Request):
     request.session.clear()
     return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- داشبورد با صفحه‌بندی و جستجو ---
+# --- داشبورد با صفحه‌بندی، جستجو و دسته‌بندی ---
 @app.get("/dashboard", response_class=HTMLResponse)
 async def dashboard_page(request: Request, page: int = 1, search: str = "", db: Session = Depends(get_db)):
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
     
     per_page = 5
-    query = db.query(Product).filter(Product.IsDeleted == False)
+    # استفاده از joinedload برای گرفتن اطلاعات دسته‌بندی
+    query = db.query(Product).options(joinedload(Product.category)).filter(Product.IsDeleted == False)
     
     if search:
         query = query.filter(
@@ -98,17 +99,45 @@ async def dashboard_page(request: Request, page: int = 1, search: str = "", db: 
         }
     )
 
-# --- افزودن محصول ---
-@app.get("/add-product", response_class=HTMLResponse)
-async def add_product_page(request: Request):
+# --- مدیریت دسته‌بندی‌ها ---
+@app.get("/categories", response_class=HTMLResponse)
+async def categories_page(request: Request, db: Session = Depends(get_db)):
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
-    return templates.TemplateResponse(request=request, name="add_product.html", context={})
+    categories = db.query(Category).all()
+    return templates.TemplateResponse(request=request, name="categories.html", context={"categories": categories})
+
+@app.post("/categories", response_class=HTMLResponse)
+async def add_category_submit(request: Request, name: str = Form(...), description: str = Form(None), db: Session = Depends(get_db)):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    
+    new_category = Category(Name=name, Description=description)
+    try:
+        db.add(new_category)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        categories = db.query(Category).all()
+        return templates.TemplateResponse(
+            request=request, name="categories.html", 
+            context={"categories": categories, "error": "این دسته‌بندی قبلاً ثبت شده است."}
+        )
+    return RedirectResponse(url="/categories", status_code=status.HTTP_303_SEE_OTHER)
+
+# --- افزودن محصول (با انتخاب دسته‌بندی) ---
+@app.get("/add-product", response_class=HTMLResponse)
+async def add_product_page(request: Request, db: Session = Depends(get_db)):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    categories = db.query(Category).all()
+    return templates.TemplateResponse(request=request, name="add_product.html", context={"categories": categories})
 
 @app.post("/add-product", response_class=HTMLResponse)
 async def add_product_submit(
-    request: Request, name: str = Form(...), sku: str = Form(None), unit: str = Form(...), 
-    quantity: int = Form(...), min_stock: int = Form(...), location: str = Form(None), db: Session = Depends(get_db)
+    request: Request, name: str = Form(...), sku: str = Form(None), category_id: str = Form(None), 
+    unit: str = Form(...), quantity: int = Form(...), min_stock: int = Form(...), 
+    location: str = Form(None), db: Session = Depends(get_db)
 ):
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
@@ -116,17 +145,20 @@ async def add_product_submit(
     if not sku or sku.strip() == "":
         sku = f"AUTO-{str(uuid.uuid4())[:8].upper()}"
     
-    new_product = Product(Name=name, Sku=sku, Unit=unit, Quantity=quantity, MinStock=min_stock, Location=location)
+    new_product = Product(
+        Name=name, Sku=sku, CategoryId=category_id if category_id else None, 
+        Unit=unit, Quantity=quantity, MinStock=min_stock, Location=location
+    )
     
     try:
         db.add(new_product)
         db.commit()
     except IntegrityError:
         db.rollback()
+        categories = db.query(Category).all()
         return templates.TemplateResponse(
-            request=request, 
-            name="add_product.html", 
-            context={"error": "کد کالا (SKU) وارد شده تکراری است. لطفاً کد دیگری وارد کنید."}
+            request=request, name="add_product.html", 
+            context={"error": "کد کالا (SKU) وارد شده تکراری است. لطفاً کد دیگری وارد کنید.", "categories": categories}
         )
     
     return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
