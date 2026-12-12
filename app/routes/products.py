@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from app.database import get_db
 from app.models import Product
 from app.auth_utils import get_current_user, require_admin
@@ -43,10 +44,14 @@ def create_product(product: ProductCreate, db: Session = Depends(get_db), user_i
         Unit=product.unit, Quantity=product.quantity, MinStock=product.min_stock,
         Location=product.location
     )
-    db.add(new_product)
-    db.commit()
-    db.refresh(new_product)
-    return {"message": "محصول با موفقیت اضافه شد", "id": new_product.Id}
+    try:
+        db.add(new_product)
+        db.commit()
+        db.refresh(new_product)
+        return {"message": "محصول با موفقیت اضافه شد", "id": new_product.Id}
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="کد کالا (SKU) وارد شده تکراری است.")
 
 @router.put("/{product_id}")
 def update_product(product_id: UUID, product_data: ProductUpdate, db: Session = Depends(get_db), user_id: str = Depends(get_current_user)):
@@ -58,9 +63,13 @@ def update_product(product_id: UUID, product_data: ProductUpdate, db: Session = 
     for key, value in update_data.items():
         setattr(product, key, value)
     
-    db.commit()
-    db.refresh(product)
-    return {"message": "محصول با موفقیت ویرایش شد", "product": product}
+    try:
+        db.commit()
+        db.refresh(product)
+        return {"message": "محصول با موفقیت ویرایش شد", "product": product}
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="کد کالا (SKU) وارد شده تکراری است.")
 
 @router.delete("/{product_id}")
 def delete_product(product_id: UUID, db: Session = Depends(get_db), admin: bool = Depends(require_admin)):

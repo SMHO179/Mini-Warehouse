@@ -6,7 +6,10 @@
 <div class="welcome-card" style="max-width: 500px; margin: 0 auto;">
     <h2>➕ افزودن محصول جدید</h2>
     
-    <!-- خط مهم: accept-charset="UTF-8" برای پشتیبانی از فارسی -->
+    {% if error %}
+        <p style="color: red; text-align: center; font-weight: bold; margin-bottom: 15px;">{{ error }}</p>
+    {% endif %}
+
     <form action="/add-product" method="POST" accept-charset="UTF-8" style="text-align: right;">
         <div style="margin-bottom: 15px;">
             <label for="name">نام محصول:</label><br>

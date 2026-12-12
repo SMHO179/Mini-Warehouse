@@ -9,6 +9,7 @@ from app.routes import auth, products, inventory, reports
 from app.models import User, Product, Transaction
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 import uuid
 from dotenv import load_dotenv
 
@@ -54,7 +55,6 @@ async def login_submit(request: Request, username: str = Form(...), password: st
     request.session["role"] = user.Role
     return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- تغییر این بخش: هدایت به /login بعد از خروج ---
 @app.get("/logout")
 async def logout(request: Request):
     request.session.clear()
@@ -86,8 +86,18 @@ async def add_product_submit(
         sku = f"AUTO-{str(uuid.uuid4())[:8].upper()}"
     
     new_product = Product(Name=name, Sku=sku, Unit=unit, Quantity=quantity, MinStock=min_stock, Location=location)
-    db.add(new_product)
-    db.commit()
+    
+    try:
+        db.add(new_product)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return templates.TemplateResponse(
+            request=request, 
+            name="add_product.html", 
+            context={"error": "کد کالا (SKU) وارد شده تکراری است. لطفاً کد دیگری وارد کنید."}
+        )
+    
     return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
 # --- عملیات انبار (ورود و خروج) ---
