@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Product
-from app.auth_utils import get_current_user
+from app.auth_utils import get_current_user, require_admin
 from pydantic import BaseModel
 from typing import Optional
 from uuid import UUID
@@ -63,7 +63,7 @@ def update_product(product_id: UUID, product_data: ProductUpdate, db: Session = 
     return {"message": "محصول با موفقیت ویرایش شد", "product": product}
 
 @router.delete("/{product_id}")
-def delete_product(product_id: UUID, db: Session = Depends(get_db), user_id: str = Depends(get_current_user)):
+def delete_product(product_id: UUID, db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
     product = db.query(Product).filter(Product.Id == product_id, Product.IsDeleted == False).first()
     if not product:
         raise HTTPException(status_code=404, detail="محصول پیدا نشد")

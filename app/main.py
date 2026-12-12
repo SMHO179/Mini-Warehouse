@@ -17,8 +17,6 @@ load_dotenv()
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Mini Warehouse System", version="1.0.0")
-
-# --- خواندن کلید مخفی از فایل .env ---
 secret_key = os.getenv("SECRET_KEY", "fallback-secret-key")
 app.add_middleware(SessionMiddleware, secret_key=secret_key)
 
@@ -44,18 +42,23 @@ async def login_page(request: Request):
 @app.post("/login", response_class=HTMLResponse)
 async def login_submit(request: Request, username: str = Form(...), password: str = Form(...), db: Session = Depends(get_db)):
     user = db.query(User).filter(User.Username == username).first()
+    
     if not user or not pwd_context.verify(password, user.PasswordHash):
         return templates.TemplateResponse(request=request, name="login.html", context={"error": "نام کاربری یا رمز عبور اشتباه است!"})
+    
+    if not user.IsActive:
+        return templates.TemplateResponse(request=request, name="login.html", context={"error": "حساب کاربری شما غیرفعال شده است. با مدیر سیستم تماس بگیرید."})
     
     request.session["user_id"] = str(user.Id)
     request.session["username"] = user.Username
     request.session["role"] = user.Role
     return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
+# --- تغییر این بخش: هدایت به /login بعد از خروج ---
 @app.get("/logout")
 async def logout(request: Request):
     request.session.clear()
-    return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
 
 @app.get("/dashboard", response_class=HTMLResponse)
 async def dashboard_page(request: Request, db: Session = Depends(get_db)):
