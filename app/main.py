@@ -7,6 +7,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.database import engine, Base, get_db
 from app.routes import auth, products, inventory, reports
 from app.models import User, Product, Transaction, Category
+from app.auth_utils import require_admin
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.exc import IntegrityError
@@ -61,14 +62,13 @@ async def logout(request: Request):
     request.session.clear()
     return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- داشبورد با صفحه‌بندی، جستجو و دسته‌بندی ---
+# --- داشبورد ---
 @app.get("/dashboard", response_class=HTMLResponse)
 async def dashboard_page(request: Request, page: int = 1, search: str = "", db: Session = Depends(get_db)):
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
     
     per_page = 5
-    # استفاده از joinedload برای گرفتن اطلاعات دسته‌بندی
     query = db.query(Product).options(joinedload(Product.category)).filter(Product.IsDeleted == False)
     
     if search:
@@ -95,7 +95,8 @@ async def dashboard_page(request: Request, page: int = 1, search: str = "", db: 
             "products": products,
             "page": page,
             "total_pages": total_pages,
-            "search": search
+            "search": search,
+            "role": request.session.get("role")
         }
     )
 
@@ -125,7 +126,7 @@ async def add_category_submit(request: Request, name: str = Form(...), descripti
         )
     return RedirectResponse(url="/categories", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- افزودن محصول (با انتخاب دسته‌بندی) ---
+# --- افزودن محصول ---
 @app.get("/add-product", response_class=HTMLResponse)
 async def add_product_page(request: Request, db: Session = Depends(get_db)):
     if "user_id" not in request.session:
@@ -161,6 +162,68 @@ async def add_product_submit(
             context={"error": "کد کالا (SKU) وارد شده تکراری است. لطفاً کد دیگری وارد کنید.", "categories": categories}
         )
     
+    return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+
+# --- ویرایش محصول ---
+@app.get("/edit-product/{product_id}", response_class=HTMLResponse)
+async def edit_product_page(request: Request, product_id: str, db: Session = Depends(get_db)):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    
+    product = db.query(Product).filter(Product.Id == product_id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="محصول پیدا نشد")
+    
+    categories = db.query(Category).all()
+    return templates.TemplateResponse(request=request, name="edit_product.html", context={"product": product, "categories": categories})
+
+@app.post("/edit-product/{product_id}", response_class=HTMLResponse)
+async def edit_product_submit(
+    request: Request, product_id: str, name: str = Form(...), sku: str = Form(None), 
+    category_id: str = Form(None), unit: str = Form(...), min_stock: int = Form(...), 
+    location: str = Form(None), db: Session = Depends(get_db)
+):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    
+    product = db.query(Product).filter(Product.Id == product_id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="محصول پیدا نشد")
+    
+    product.Name = name
+    product.Sku = sku
+    product.CategoryId = category_id if category_id else None
+    product.Unit = unit
+    product.MinStock = min_stock
+    product.Location = location
+    
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        categories = db.query(Category).all()
+        return templates.TemplateResponse(
+            request=request, name="edit_product.html", 
+            context={"product": product, "categories": categories, "error": "کد کالا (SKU) وارد شده تکراری است."}
+        )
+    
+    return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+
+# --- حذف محصول (فقط ادمین) ---
+@app.post("/delete-product/{product_id}")
+async def delete_product_submit(request: Request, product_id: str, db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    
+    product = db.query(Product).filter(Product.Id == product_id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="محصول پیدا نشد")
+    
+    if product.Quantity > 0:
+        raise HTTPException(status_code=400, detail="حذف محصول فقط در صورت موجودی صفر مجاز است")
+    
+    product.IsDeleted = True
+    db.commit()
     return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
 # --- عملیات انبار (ورود و خروج) ---

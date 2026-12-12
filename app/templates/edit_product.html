@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}ویرایش محصول{% endblock %}
+
+{% block content %}
+<div class="welcome-card" style="max-width: 500px; margin: 0 auto;">
+    <h2>✏️ ویرایش محصول</h2>
+    
+    {% if error %}
+        <p style="color: red; text-align: center; font-weight: bold; margin-bottom: 15px;">{{ error }}</p>
+    {% endif %}
+
+    <form action="/edit-product/{{ product.Id }}" method="POST" accept-charset="UTF-8" style="text-align: right;">
+        <div style="margin-bottom: 15px;">
+            <label for="name">نام محصول:</label><br>
+            <input type="text" id="name" name="name" value="{{ product.Name }}" required style="width: 100%; padding: 8px;">
+        </div>
+        
+        <div style="margin-bottom: 15px;">
+            <label for="sku">کد کالا (SKU):</label><br>
+            <input type="text" id="sku" name="sku" value="{{ product.Sku or '' }}" style="width: 100%; padding: 8px;">
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <label for="category_id">دسته‌بندی:</label><br>
+            <select id="category_id" name="category_id" style="width: 100%; padding: 8px;">
+                <option value="">بدون دسته‌بندی</option>
+                {% for cat in categories %}
+                    <option value="{{ cat.Id }}" {% if product.CategoryId == cat.Id %}selected{% endif %}>{{ cat.Name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <label for="unit">واحد شمارش:</label><br>
+            <input type="text" id="unit" name="unit" value="{{ product.Unit }}" style="width: 100%; padding: 8px;">
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <label for="min_stock">حداقل موجودی (هشدار):</label><br>
+            <input type="number" id="min_stock" name="min_stock" value="{{ product.MinStock }}" style="width: 100%; padding: 8px;">
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <label for="location">محل نگهداری:</label><br>
+            <input type="text" id="location" name="location" value="{{ product.Location or '' }}" style="width: 100%; padding: 8px;">
+        </div>
+        
+        <button type="submit" style="width: 100%; padding: 10px; background-color: #2980b9; color: white; border: none; border-radius: 5px; cursor: pointer;">ذخیره تغییرات</button>
+    </form>
+    <div style="text-align: center; margin-top: 15px;">
+        <a href="/dashboard" style="color: #7f8c8d; text-decoration: none;">بازگشت به داشبورد</a>
+    </div>
+</div>
+{% endblock %}
