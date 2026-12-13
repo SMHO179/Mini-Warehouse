@@ -8,8 +8,11 @@
 </head>
 <body>
     <header>
-        <h1>📦 سامانه مدیریت انبار</h1>
-        <nav>
+        <div style="display: flex; justify-content: space-between; align-items: center; max-width: 900px; margin: 0 auto;">
+            <h1>📦 سامانه مدیریت انبار</h1>
+            <button id="theme-toggle" style="background: none; border: 1px solid white; color: white; padding: 5px 10px; border-radius: 5px; cursor: pointer;">🌙 حالت تاریک</button>
+        </div>
+        <nav style="margin-top: 15px; text-align: center;">
             <a href="/">خانه</a> |
             <a href="/dashboard">داشبورد</a> |
             <a href="/categories">دسته‌بندی‌ها</a> |
@@ -27,5 +30,26 @@
     <footer>
         <p>ساخته شده توسط بنده | با قدرت FastAPI ⚡</p>
     </footer>
+
+    <script>
+        const toggleBtn = document.getElementById('theme-toggle');
+        const body = document.body;
+
+        if (localStorage.getItem('theme') === 'dark') {
+            body.classList.add('dark-mode');
+            toggleBtn.textContent = '☀️ حالت روشن';
+        }
+
+        toggleBtn.addEventListener('click', () => {
+            body.classList.toggle('dark-mode');
+            if (body.classList.contains('dark-mode')) {
+                localStorage.setItem('theme', 'dark');
+                toggleBtn.textContent = '☀️ حالت روشن';
+            } else {
+                localStorage.setItem('theme', 'light');
+                toggleBtn.textContent = '🌙 حالت تاریک';
+            }
+        });
+    </script>
 </body>
 </html>
