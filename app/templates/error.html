@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block title %}خطا {{ status_code }}{% endblock %}
+
+{% block content %}
+<div class="welcome-card" style="text-align: center; margin-top: 50px;">
+    <h1 style="font-size: 80px; color: #c0392b; margin: 0;">{{ status_code }}</h1>
+    <h2 style="color: #2c3e50;">{{ error_title }}</h2>
+    <p style="color: #7f8c8d; font-size: 18px; margin-bottom: 30px;">{{ error_message }}</p>
+    
+    <a href="/dashboard" style="display: inline-block; padding: 10px 20px; background-color: #2980b9; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">بازگشت به داشبورد</a>
+</div>
+{% endblock %}

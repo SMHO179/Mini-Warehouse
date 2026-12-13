@@ -372,3 +372,20 @@ async def export_transactions(db: Session = Depends(get_db), admin: bool = Depen
         writer.writerow([t.CreatedAt.strftime('%Y-%m-%d %H:%M'), t.Type, t.Quantity, t.Note or ''])
     output.seek(0)
     return StreamingResponse(iter([output.getvalue()]), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=transactions_report.csv"})
+
+# --- مدیریت خطاها (صفحات خطای زیبا) ---
+@app.exception_handler(status.HTTP_404_NOT_FOUND)
+async def not_found_exception_handler(request: Request, exc: HTTPException):
+    return templates.TemplateResponse(
+        request=request, name="error.html", 
+        context={"status_code": 404, "error_title": "صفحه پیدا نشد", "error_message": "آدرسی که وارد کرده‌اید وجود ندارد یا حذف شده است."},
+        status_code=404
+    )
+
+@app.exception_handler(status.HTTP_403_FORBIDDEN)
+async def forbidden_exception_handler(request: Request, exc: HTTPException):
+    return templates.TemplateResponse(
+        request=request, name="error.html", 
+        context={"status_code": 403, "error_title": "دسترسی غیرمجاز", "error_message": "شما اجازه دسترسی به این بخش را ندارید."},
+        status_code=403
+    )
