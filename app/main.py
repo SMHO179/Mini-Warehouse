@@ -21,7 +21,7 @@ load_dotenv()
 
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Mini Warehouse System", version="1.0.0")
+app = FastAPI(title="Mini Warehouse System", version="2.0.0")
 secret_key = os.getenv("SECRET_KEY", "fallback-secret-key")
 app.add_middleware(SessionMiddleware, secret_key=secret_key)
 
@@ -91,6 +91,11 @@ async def dashboard_page(request: Request, page: int = 1, search: str = "", db: 
     
     products = query.order_by(Product.CreatedAt.desc()).offset((page - 1) * per_page).limit(per_page).all()
     
+    # داده‌های نمودار (همه محصولات)
+    all_products = db.query(Product).filter(Product.IsDeleted == False).all()
+    chart_labels = [p.Name for p in all_products]
+    chart_data = [p.Quantity for p in all_products]
+    
     return templates.TemplateResponse(
         request=request, 
         name="dashboard.html", 
@@ -101,7 +106,9 @@ async def dashboard_page(request: Request, page: int = 1, search: str = "", db: 
             "total_pages": total_pages,
             "search": search,
             "role": request.session.get("role"),
-            "low_stock_count": low_stock_count
+            "low_stock_count": low_stock_count,
+            "chart_labels": chart_labels,
+            "chart_data": chart_data
         }
     )
 
@@ -373,7 +380,7 @@ async def export_transactions(db: Session = Depends(get_db), admin: bool = Depen
     output.seek(0)
     return StreamingResponse(iter([output.getvalue()]), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=transactions_report.csv"})
 
-# --- مدیریت خطاها (صفحات خطای زیبا) ---
+# --- مدیریت خطاها ---
 @app.exception_handler(status.HTTP_404_NOT_FOUND)
 async def not_found_exception_handler(request: Request, exc: HTTPException):
     return templates.TemplateResponse(

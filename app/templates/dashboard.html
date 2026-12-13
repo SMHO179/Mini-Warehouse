@@ -7,13 +7,18 @@
     <h2>📊 داشبورد مدیریت</h2>
     <p>به داشبورد خوش آمدید {{ username }} عزیز.</p>
 
-    <!-- هشدار کم‌موجودی -->
     {% if low_stock_count > 0 %}
         <div style="background-color: #f8d7da; color: #721c24; padding: 15px; border-radius: 5px; margin: 20px 0; border: 1px solid #f5c6cb; text-align: right;">
             ⚠️ <strong>هشدار!</strong> تعداد {{ low_stock_count }} محصول دارای موجودی کمتر از حد مجاز هستند. 
             <a href="/reports-page" style="color: #721c24; text-decoration: underline; font-weight: bold;">مشاهده لیست</a>
         </div>
     {% endif %}
+
+    <!-- نمودار موجودی -->
+    <div style="background-color: white; padding: 20px; border-radius: 10px; margin-bottom: 30px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
+        <h3 style="color: #2c3e50; margin-top: 0;">📈 نمودار موجودی محصولات</h3>
+        <canvas id="stockChart" width="400" height="200"></canvas>
+    </div>
 
     <div style="text-align: center; margin: 20px 0;">
         <a href="/add-product" style="display: inline-block; padding: 10px 20px; background-color: #27ae60; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">➕ افزودن محصول جدید</a>
@@ -93,4 +98,35 @@
         <a href="/logout" style="color: #c0392b; text-decoration: none;">🚪 خروج از حساب کاربری</a>
     </div>
 </div>
+
+<!-- اسکریپت Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const ctx = document.getElementById('stockChart').getContext('2d');
+    const chartLabels = {{ chart_labels | tojson | safe }};
+    const chartData = {{ chart_data | tojson | safe }};
+
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: chartLabels,
+            datasets: [{
+                label: 'موجودی',
+                data: chartData,
+                backgroundColor: 'rgba(52, 152, 219, 0.7)',
+                borderColor: 'rgba(52, 152, 219, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                y: { beginAtZero: true }
+            }
+        }
+    });
+</script>
 {% endblock %}
