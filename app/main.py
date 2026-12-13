@@ -18,6 +18,16 @@ from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from sqlalchemy import or_, and_
 
+# ایمپورت‌های مربوط به PDF
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfgen import canvas
+from reportlab.lib import colors
+from reportlab.lib.units import inch
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+
 load_dotenv()
 
 Base.metadata.create_all(bind=engine)
@@ -38,16 +48,11 @@ app.include_router(reports.router)
 
 # --- تابع تبدیل تاریخ شمسی به میلادی ---
 def jalali_to_gregorian(jalali_str):
-    # این یه تابع ساده و تقریبی برای تبدیل تاریخ شمسی به میلادیه
-    # برای دقت بیشتر می‌تونیم از کتابخانه jdatetime استفاده کنیم
     try:
-        # فرض: فرمت ورودی YYYY-MM-DD هست
         parts = jalali_str.split('-')
         if len(parts) != 3:
             return None
         jy, jm, jd = int(parts[0]), int(parts[1]), int(parts[2])
-        
-        # الگوریتم ساده تبدیل شمسی به میلادی
         jy += 1595
         days = -355668 + (365 * jy) + ((jy // 33) * 8) + (((jy % 33) + 3) // 4) + jd
         if jm < 7:
@@ -382,7 +387,7 @@ async def inventory_action_submit(
     db.commit()
     return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- صفحه گزارش‌ها (با فیلتر تاریخ شمسی) ---
+# --- صفحه گزارش‌ها ---
 @app.get("/reports-page", response_class=HTMLResponse)
 async def reports_page(request: Request, start_date: str = "", end_date: str = "", db: Session = Depends(get_db)):
     if "user_id" not in request.session:
@@ -390,14 +395,11 @@ async def reports_page(request: Request, start_date: str = "", end_date: str = "
     
     low_stock = db.query(Product).filter(Product.Quantity < Product.MinStock, Product.IsDeleted == False).all()
     
-    # فیلتر تاریخ برای تراکنش‌ها (تبدیل شمسی به میلادی)
     transactions_query = db.query(Transaction)
-    
     if start_date:
         start = jalali_to_gregorian(start_date)
         if start:
             transactions_query = transactions_query.filter(Transaction.CreatedAt >= start)
-    
     if end_date:
         end = jalali_to_gregorian(end_date)
         if end:
@@ -435,6 +437,74 @@ async def export_transactions(db: Session = Depends(get_db), admin: bool = Depen
         writer.writerow([t.CreatedAt.strftime('%Y-%m-%d %H:%M'), t.Type, t.Quantity, t.Note or ''])
     output.seek(0)
     return StreamingResponse(iter([output.getvalue()]), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=transactions_report.csv"})
+
+# --- خروجی PDF زیبا برای محصولات کم‌موجود ---
+@app.get("/export-low-stock-pdf")
+async def export_low_stock_pdf(db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
+    low_stock = db.query(Product).filter(Product.Quantity < Product.MinStock, Product.IsDeleted == False).all()
+    
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4)
+    elements = []
+    
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(name='TitleStyle', parent=styles['Heading1'], alignment=1)
+    elements.append(Paragraph("Low Stock Report", title_style))
+    elements.append(Spacer(1, 20))
+    
+    data = [['Name', 'SKU', 'Quantity', 'Min Stock']]
+    for p in low_stock:
+        data.append([p.Name, p.Sku or '-', str(p.Quantity), str(p.MinStock)])
+    
+    table = Table(data)
+    table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+        ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
+        ('GRID', (0, 0), (-1, -1), 1, colors.black),
+    ]))
+    elements.append(table)
+    
+    doc.build(elements)
+    buffer.seek(0)
+    return StreamingResponse(buffer, media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=low_stock_report.pdf"})
+
+# --- خروجی PDF زیبا برای تراکنش‌ها ---
+@app.get("/export-transactions-pdf")
+async def export_transactions_pdf(db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
+    transactions = db.query(Transaction).order_by(Transaction.CreatedAt.desc()).all()
+    
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4)
+    elements = []
+    
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(name='TitleStyle', parent=styles['Heading1'], alignment=1)
+    elements.append(Paragraph("Transactions Report", title_style))
+    elements.append(Spacer(1, 20))
+    
+    data = [['Date', 'Type', 'Quantity', 'Note']]
+    for t in transactions:
+        data.append([t.CreatedAt.strftime('%Y-%m-%d %H:%M'), t.Type, str(t.Quantity), t.Note or '-'])
+    
+    table = Table(data)
+    table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+        ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
+        ('GRID', (0, 0), (-1, -1), 1, colors.black),
+    ]))
+    elements.append(table)
+    
+    doc.build(elements)
+    buffer.seek(0)
+    return StreamingResponse(buffer, media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=transactions_report.pdf"})
 
 # --- مدیریت خطاها ---
 @app.exception_handler(status.HTTP_404_NOT_FOUND)
