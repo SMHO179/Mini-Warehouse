@@ -31,3 +31,18 @@ def test_login_success_and_access():
     response = client.post("/login", data={"username": "admin", "password": "test"}, follow_redirects=True)
     assert response.status_code == 200
     assert "داشبورد" in response.text
+
+def test_404_error_page():
+    """تست نمایش صفحه خطای 404 سفارشی"""
+    response = client.get("/this-page-does-not-exist")
+    assert response.status_code == 404
+    assert "صفحه پیدا نشد" in response.text
+
+def test_403_error_page():
+    """تست نمایش صفحه خطای 403 سفارشی (با کاربر staff)"""
+    # ابتدا با کاربر staff لاگین می‌کنیم
+    client.post("/login", data={"username": "staff1", "password": "test"})
+    # سپس سعی می‌کنیم به صفحه مدیریت کاربران برویم
+    response = client.get("/users")
+    assert response.status_code == 403
+    assert "دسترسی غیرمجاز" in response.text
