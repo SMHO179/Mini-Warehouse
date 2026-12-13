@@ -7,7 +7,10 @@
     <h2>📦 {{ title }}</h2>
     <p>محصول: <strong>{{ product.Name }}</strong> | موجودی فعلی: {{ product.Quantity }} {{ product.Unit }}</p>
     
-    <form action="/inventory-action/{{ product.Id }}/{{ action_type }}" method="POST" accept-charset="UTF-8" style="text-align: right; margin-top: 20px;">
+    <div id="reader" style="width: 100%; margin-bottom: 15px; display: none;"></div>
+    <button id="scan-btn" style="width: 100%; padding: 10px; background-color: #3498db; color: white; border: none; border-radius: 5px; cursor: pointer; margin-bottom: 15px;">📷 اسکن بارکد</button>
+
+    <form action="/inventory-action/{{ product.Id }}/{{ action_type }}" method="POST" accept-charset="UTF-8" style="text-align: right;">
         <div style="margin-bottom: 15px;">
             <label for="quantity">تعداد ({{ product.Unit }}):</label><br>
             <input type="number" id="quantity" name="quantity" required min="1" style="width: 100%; padding: 8px;">
@@ -26,4 +29,58 @@
         <a href="/dashboard" style="color: #7f8c8d; text-decoration: none;">بازگشت به داشبورد</a>
     </div>
 </div>
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script>
+    const scanBtn = document.getElementById('scan-btn');
+    const readerDiv = document.getElementById('reader');
+    let html5QrCode = null;
+    let isScanning = false;
+
+    scanBtn.addEventListener('click', async () => {
+        if (!isScanning) {
+            // شروع اسکن
+            readerDiv.style.display = 'block';
+            scanBtn.textContent = '⏹️ توقف اسکن';
+            isScanning = true;
+
+            if (!html5QrCode) {
+                html5QrCode = new Html5Qrcode("reader");
+            }
+
+            try {
+                await html5QrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 250, height: 150 } },
+                    (decodedText) => {
+                        document.getElementById('quantity').value = 1;
+                        alert(`بارکد اسکن شد: ${decodedText}`);
+                        stopScanning(); // توقف خودکار بعد از اسکن
+                    },
+                    (errorMessage) => { /* نادیده گرفتن خطاهای اسکن */ }
+                );
+            } catch (err) {
+                alert(`خطا در دسترسی به دوربین: ${err}`);
+                stopScanning();
+            }
+        } else {
+            // توقف اسکن
+            await stopScanning();
+        }
+    });
+
+    async function stopScanning() {
+        if (html5QrCode && isScanning) {
+            try {
+                await html5QrCode.stop();
+                html5QrCode.clear();
+            } catch (err) {
+                console.error("خطا در توقف دوربین:", err);
+            }
+            readerDiv.style.display = 'none';
+            scanBtn.textContent = '📷 اسکن بارکد';
+            isScanning = false;
+        }
+    }
+</script>
 {% endblock %}
