@@ -3,6 +3,12 @@
 {% block title %}گزارش‌ها{% endblock %}
 
 {% block content %}
+<!-- اضافه کردن استایل و اسکریپت تقویم شمسی -->
+<link rel="stylesheet" href="https://unpkg.com/persian-datepicker@1.2.0/dist/css/persian-datepicker.min.css">
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://unpkg.com/persian-date@1.1.0/dist/persian-date.min.js"></script>
+<script src="https://unpkg.com/persian-datepicker@1.2.0/dist/js/persian-datepicker.min.js"></script>
+
 <div class="welcome-card">
     <h2>📊 گزارش‌ها</h2>
     
@@ -38,12 +44,28 @@
 
     <hr style="margin: 30px 0;">
 
-    <!-- بخش تاریخچه تراکنش‌ها -->
+    <!-- بخش تاریخچه تراکنش‌ها (با فیلتر تاریخ شمسی) -->
     <div>
-        <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <h3 style="margin: 0;">📜 تاریخچه تراکنش‌ها</h3>
             <a href="/export-transactions" style="padding: 8px 15px; background-color: #27ae60; color: white; text-decoration: none; border-radius: 5px; font-size: 14px;">📥 دانلود CSV</a>
         </div>
+
+        <!-- فرم فیلتر تاریخ شمسی -->
+        <form action="/reports-page" method="GET" style="margin: 15px 0; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+            <label for="start_date">از تاریخ:</label>
+            <input type="text" id="start_date" name="start_date" value="{{ start_date }}" style="padding: 8px; border: 1px solid #bdc3c7; border-radius: 5px; width: 120px;">
+            
+            <label for="end_date">تا تاریخ:</label>
+            <input type="text" id="end_date" name="end_date" value="{{ end_date }}" style="padding: 8px; border: 1px solid #bdc3c7; border-radius: 5px; width: 120px;">
+            
+            <button type="submit" style="padding: 8px 20px; background-color: #3498db; color: white; border: none; border-radius: 5px; cursor: pointer;">فیلتر</button>
+            
+            {% if start_date or end_date %}
+                <a href="/reports-page" style="padding: 8px 20px; background-color: #95a5a6; color: white; text-decoration: none; border-radius: 5px;">پاک کردن فیلتر</a>
+            {% endif %}
+        </form>
+
         {% if transactions %}
             <table style="width: 100%; border-collapse: collapse; margin-top: 15px; text-align: right;">
                 <thead>
@@ -72,7 +94,7 @@
                 </tbody>
             </table>
         {% else %}
-            <p style="color: #7f8c8d;">هنوز هیچ تراکنشی ثبت نشده است.</p>
+            <p style="color: #7f8c8d;">هیچ تراکنشی در این بازه زمانی ثبت نشده است.</p>
         {% endif %}
     </div>
     
@@ -80,4 +102,27 @@
         <a href="/dashboard" style="color: #2980b9; text-decoration: none;">بازگشت به داشبورد</a>
     </div>
 </div>
+
+<script>
+    $(document).ready(function() {
+        // تبدیل تاریخ‌های میلادی به شمسی برای مقداردهی اولیه (اختیاری)
+        // ما فعلاً از تقویم شمسی برای انتخاب استفاده می‌کنیم
+        $("#start_date").persianDatepicker({
+            format: "YYYY-MM-DD",
+            altField: "#start_date_alt",
+            altFormat: "YYYY-MM-DD",
+            observer: true,
+            initialValue: false,
+            autoClose: true
+        });
+        $("#end_date").persianDatepicker({
+            format: "YYYY-MM-DD",
+            altField: "#end_date_alt",
+            altFormat: "YYYY-MM-DD",
+            observer: true,
+            initialValue: false,
+            autoClose: true
+        });
+    });
+</script>
 {% endblock %}

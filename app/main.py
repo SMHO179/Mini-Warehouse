@@ -14,8 +14,9 @@ from sqlalchemy.exc import IntegrityError
 import uuid
 import io
 import csv
+from datetime import datetime, timedelta
 from dotenv import load_dotenv
-from sqlalchemy import or_
+from sqlalchemy import or_, and_
 
 load_dotenv()
 
@@ -34,6 +35,47 @@ app.include_router(auth.router)
 app.include_router(products.router)
 app.include_router(inventory.router)
 app.include_router(reports.router)
+
+# --- تابع تبدیل تاریخ شمسی به میلادی ---
+def jalali_to_gregorian(jalali_str):
+    # این یه تابع ساده و تقریبی برای تبدیل تاریخ شمسی به میلادیه
+    # برای دقت بیشتر می‌تونیم از کتابخانه jdatetime استفاده کنیم
+    try:
+        # فرض: فرمت ورودی YYYY-MM-DD هست
+        parts = jalali_str.split('-')
+        if len(parts) != 3:
+            return None
+        jy, jm, jd = int(parts[0]), int(parts[1]), int(parts[2])
+        
+        # الگوریتم ساده تبدیل شمسی به میلادی
+        jy += 1595
+        days = -355668 + (365 * jy) + ((jy // 33) * 8) + (((jy % 33) + 3) // 4) + jd
+        if jm < 7:
+            days += (jm - 1) * 31
+        else:
+            days += ((jm - 7) * 30) + 186
+        gy = 400 * (days // 146097)
+        days %= 146097
+        if days > 36524:
+            days -= 1
+            gy += 100 * (days // 36524)
+            days %= 36524
+            if days >= 365:
+                days += 1
+        gy += 4 * (days // 1461)
+        days %= 1461
+        if days > 365:
+            gy += (days - 1) // 365
+            days = (days - 1) % 365
+        gd = days + 1
+        sal_a = [0, 31, 29 if (gy % 4 == 0 and gy % 100 != 0) or (gy % 400 == 0) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        gm = 0
+        while gm < 13 and gd > sal_a[gm]:
+            gd -= sal_a[gm]
+            gm += 1
+        return datetime(gy, gm, gd)
+    except:
+        return None
 
 # --- صفحات ---
 @app.get("/", response_class=HTMLResponse)
@@ -91,7 +133,6 @@ async def dashboard_page(request: Request, page: int = 1, search: str = "", db: 
     
     products = query.order_by(Product.CreatedAt.desc()).offset((page - 1) * per_page).limit(per_page).all()
     
-    # داده‌های نمودار (همه محصولات)
     all_products = db.query(Product).filter(Product.IsDeleted == False).all()
     chart_labels = [p.Name for p in all_products]
     chart_data = [p.Quantity for p in all_products]
@@ -341,18 +382,33 @@ async def inventory_action_submit(
     db.commit()
     return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- صفحه گزارش‌ها ---
+# --- صفحه گزارش‌ها (با فیلتر تاریخ شمسی) ---
 @app.get("/reports-page", response_class=HTMLResponse)
-async def reports_page(request: Request, db: Session = Depends(get_db)):
+async def reports_page(request: Request, start_date: str = "", end_date: str = "", db: Session = Depends(get_db)):
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
     
     low_stock = db.query(Product).filter(Product.Quantity < Product.MinStock, Product.IsDeleted == False).all()
-    transactions = db.query(Transaction).order_by(Transaction.CreatedAt.desc()).limit(20).all()
+    
+    # فیلتر تاریخ برای تراکنش‌ها (تبدیل شمسی به میلادی)
+    transactions_query = db.query(Transaction)
+    
+    if start_date:
+        start = jalali_to_gregorian(start_date)
+        if start:
+            transactions_query = transactions_query.filter(Transaction.CreatedAt >= start)
+    
+    if end_date:
+        end = jalali_to_gregorian(end_date)
+        if end:
+            end = end + timedelta(days=1)
+            transactions_query = transactions_query.filter(Transaction.CreatedAt < end)
+    
+    transactions = transactions_query.order_by(Transaction.CreatedAt.desc()).limit(50).all()
     
     return templates.TemplateResponse(
         request=request, name="reports.html", 
-        context={"low_stock_products": low_stock, "transactions": transactions}
+        context={"low_stock_products": low_stock, "transactions": transactions, "start_date": start_date, "end_date": end_date}
     )
 
 # --- خروجی CSV ---
