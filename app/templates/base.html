@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}سامانه انبار{% endblock %}</title>
-    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/main.css">
 </head>
 <body>
     <header>
@@ -18,7 +18,11 @@
             <a href="/categories">دسته‌بندی‌ها</a> |
             <a href="/reports-page">گزارش‌ها</a> |
             <a href="/users">کاربران</a> |
-            <a href="/login">ورود</a>
+            {% if request.session.get('user_id') %}
+                <a href="/logout" style="color: #f1c40f !important;">🚪 خروج</a>
+            {% else %}
+                <a href="/login">ورود</a>
+            {% endif %}
         </nav>
     </header>
     
