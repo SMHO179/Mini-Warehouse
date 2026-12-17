@@ -33,7 +33,11 @@ load_dotenv()
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Mini Warehouse System", version="2.0.0")
-secret_key = os.getenv("SECRET_KEY", "fallback-secret-key")
+
+# --- خواندن SECRET_KEY از .env (بدون fallback ناامن) ---
+secret_key = os.getenv("SECRET_KEY")
+if not secret_key:
+    raise ValueError("SECRET_KEY environment variable is not set! Please check your .env file.")
 app.add_middleware(SessionMiddleware, secret_key=secret_key)
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
