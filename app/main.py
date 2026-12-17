@@ -292,7 +292,7 @@ async def edit_product_page(request: Request, product_id: str, db: Session = Dep
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
     
-    product = db.query(Product).filter(Product.Id == product_id).first()
+    product = db.query(Product).filter(Product.Id == product_id, Product.IsDeleted == False).first()
     if not product:
         raise HTTPException(status_code=404, detail="محصول پیدا نشد")
     
@@ -308,12 +308,12 @@ async def edit_product_submit(
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
     
-    product = db.query(Product).filter(Product.Id == product_id).first()
+    product = db.query(Product).filter(Product.Id == product_id, Product.IsDeleted == False).first()
     if not product:
         raise HTTPException(status_code=404, detail="محصول پیدا نشد")
     
     product.Name = name
-    product.Sku = sku
+    product.Sku = sku if sku and sku.strip() != "" else None
     product.CategoryId = category_id if category_id else None
     product.Unit = unit
     product.MinStock = min_stock
@@ -336,7 +336,7 @@ async def delete_product_submit(request: Request, product_id: str, db: Session =
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
     
-    product = db.query(Product).filter(Product.Id == product_id).first()
+    product = db.query(Product).filter(Product.Id == product_id, Product.IsDeleted == False).first()
     if not product:
         raise HTTPException(status_code=404, detail="محصول پیدا نشد")
     
@@ -351,7 +351,7 @@ async def delete_product_submit(request: Request, product_id: str, db: Session =
 async def inventory_action_page(request: Request, product_id: str, action_type: str, db: Session = Depends(get_db)):
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
-    product = db.query(Product).filter(Product.Id == product_id).first()
+    product = db.query(Product).filter(Product.Id == product_id, Product.IsDeleted == False).first()
     if not product:
         raise HTTPException(status_code=404, detail="محصول پیدا نشد")
     title = "ورود کالا" if action_type == "IN" else "خروج کالا"
@@ -364,7 +364,9 @@ async def inventory_action_submit(
 ):
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
-    product = db.query(Product).filter(Product.Id == product_id).first()
+    
+    # استفاده از with_for_update برای جلوگیری از باگ همزمانی
+    product = db.query(Product).filter(Product.Id == product_id, Product.IsDeleted == False).with_for_update().first()
     if not product:
         raise HTTPException(status_code=404, detail="محصول پیدا نشد")
 
@@ -372,6 +374,7 @@ async def inventory_action_submit(
         product.Quantity += quantity
     else:
         if product.Quantity < quantity:
+            db.rollback()
             raise HTTPException(status_code=400, detail="موجودی کافی نیست")
         product.Quantity -= quantity
 
