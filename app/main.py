@@ -365,7 +365,6 @@ async def inventory_action_submit(
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
     
-    # استفاده از with_for_update برای جلوگیری از باگ همزمانی
     product = db.query(Product).filter(Product.Id == product_id, Product.IsDeleted == False).with_for_update().first()
     if not product:
         raise HTTPException(status_code=404, detail="محصول پیدا نشد")
