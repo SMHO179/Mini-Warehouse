@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from app.database import get_db
 from app.models import Product
 from app.auth_utils import get_current_user, require_admin
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 from uuid import UUID
 import uuid
@@ -16,8 +16,8 @@ class ProductCreate(BaseModel):
     sku: Optional[str] = None
     category_id: Optional[UUID] = None
     unit: str = "عدد"
-    quantity: int = 0
-    min_stock: int = 0
+    quantity: int = Field(..., ge=0)
+    min_stock: int = Field(..., ge=0)
     location: Optional[str] = None
 
 class ProductUpdate(BaseModel):
@@ -25,7 +25,7 @@ class ProductUpdate(BaseModel):
     sku: Optional[str] = None
     category_id: Optional[UUID] = None
     unit: Optional[str] = None
-    min_stock: Optional[int] = None
+    min_stock: Optional[int] = Field(None, ge=0)
     location: Optional[str] = None
 
 @router.get("/")
@@ -49,9 +49,14 @@ def create_product(product: ProductCreate, db: Session = Depends(get_db), user_i
         db.commit()
         db.refresh(new_product)
         return {"message": "محصول با موفقیت اضافه شد", "id": new_product.Id}
-    except IntegrityError:
+    except IntegrityError as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail="کد کالا (SKU) وارد شده تکراری است.")
+        if "UQ__Products" in str(e):
+            raise HTTPException(status_code=400, detail="کد کالا (SKU) وارد شده تکراری است.")
+        elif "CK_Products_Quantity" in str(e) or "CK_Products_MinStock" in str(e):
+            raise HTTPException(status_code=400, detail="مقدار موجودی یا حداقل موجودی نامعتبر است.")
+        else:
+            raise HTTPException(status_code=400, detail="خطا در ثبت محصول.")
 
 @router.put("/{product_id}")
 def update_product(product_id: UUID, product_data: ProductUpdate, db: Session = Depends(get_db), user_id: str = Depends(get_current_user)):
@@ -67,9 +72,12 @@ def update_product(product_id: UUID, product_data: ProductUpdate, db: Session = 
         db.commit()
         db.refresh(product)
         return {"message": "محصول با موفقیت ویرایش شد", "product": product}
-    except IntegrityError:
+    except IntegrityError as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail="کد کالا (SKU) وارد شده تکراری است.")
+        if "UQ__Products" in str(e):
+            raise HTTPException(status_code=400, detail="کد کالا (SKU) وارد شده تکراری است.")
+        else:
+            raise HTTPException(status_code=400, detail="خطا در ویرایش محصول.")
 
 @router.delete("/{product_id}")
 def delete_product(product_id: UUID, db: Session = Depends(get_db), admin: bool = Depends(require_admin)):

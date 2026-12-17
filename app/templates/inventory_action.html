@@ -39,7 +39,6 @@
 
     scanBtn.addEventListener('click', async () => {
         if (!isScanning) {
-            // شروع اسکن
             readerDiv.style.display = 'block';
             scanBtn.textContent = '⏹️ توقف اسکن';
             isScanning = true;
@@ -55,7 +54,7 @@
                     (decodedText) => {
                         document.getElementById('quantity').value = 1;
                         alert(`بارکد اسکن شد: ${decodedText}`);
-                        stopScanning(); // توقف خودکار بعد از اسکن
+                        stopScanning();
                     },
                     (errorMessage) => { /* نادیده گرفتن خطاهای اسکن */ }
                 );
@@ -64,7 +63,6 @@
                 stopScanning();
             }
         } else {
-            // توقف اسکن
             await stopScanning();
         }
     });

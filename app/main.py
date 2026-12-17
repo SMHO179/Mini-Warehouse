@@ -18,7 +18,6 @@ from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from sqlalchemy import or_, and_
 
-# ایمپورت‌های مربوط به PDF
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 from reportlab.lib import colors
@@ -34,7 +33,6 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Mini Warehouse System", version="2.0.0")
 
-# --- خواندن SECRET_KEY از .env (بدون fallback ناامن) ---
 secret_key = os.getenv("SECRET_KEY")
 if not secret_key:
     raise ValueError("SECRET_KEY environment variable is not set! Please check your .env file.")
@@ -50,7 +48,6 @@ app.include_router(products.router)
 app.include_router(inventory.router)
 app.include_router(reports.router)
 
-# --- تابع تبدیل تاریخ شمسی به میلادی ---
 def jalali_to_gregorian(jalali_str):
     try:
         parts = jalali_str.split('-')
@@ -86,7 +83,6 @@ def jalali_to_gregorian(jalali_str):
     except:
         return None
 
-# --- صفحات ---
 @app.get("/", response_class=HTMLResponse)
 async def read_root(request: Request):
     return templates.TemplateResponse(request=request, name="index.html", context={})
@@ -115,7 +111,6 @@ async def logout(request: Request):
     request.session.clear()
     return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- داشبورد ---
 @app.get("/dashboard", response_class=HTMLResponse)
 async def dashboard_page(request: Request, page: int = 1, search: str = "", db: Session = Depends(get_db)):
     if "user_id" not in request.session:
@@ -162,7 +157,6 @@ async def dashboard_page(request: Request, page: int = 1, search: str = "", db: 
         }
     )
 
-# --- مدیریت دسته‌بندی‌ها ---
 @app.get("/categories", response_class=HTMLResponse)
 async def categories_page(request: Request, db: Session = Depends(get_db)):
     if "user_id" not in request.session:
@@ -188,7 +182,6 @@ async def add_category_submit(request: Request, name: str = Form(...), descripti
         )
     return RedirectResponse(url="/categories", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- مدیریت کاربران ---
 @app.get("/users", response_class=HTMLResponse)
 async def users_page(request: Request, db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
     if "user_id" not in request.session:
@@ -257,7 +250,6 @@ async def delete_user(request: Request, user_id: str, db: Session = Depends(get_
     db.commit()
     return RedirectResponse(url="/users", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- افزودن محصول ---
 @app.get("/add-product", response_class=HTMLResponse)
 async def add_product_page(request: Request, db: Session = Depends(get_db)):
     if "user_id" not in request.session:
@@ -268,7 +260,7 @@ async def add_product_page(request: Request, db: Session = Depends(get_db)):
 @app.post("/add-product", response_class=HTMLResponse)
 async def add_product_submit(
     request: Request, name: str = Form(...), sku: str = Form(None), category_id: str = Form(None), 
-    unit: str = Form(...), quantity: int = Form(...), min_stock: int = Form(...), 
+    unit: str = Form(...), quantity: int = Form(..., ge=0), min_stock: int = Form(..., ge=0), 
     location: str = Form(None), db: Session = Depends(get_db)
 ):
     if "user_id" not in request.session:
@@ -295,7 +287,6 @@ async def add_product_submit(
     
     return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- ویرایش محصول ---
 @app.get("/edit-product/{product_id}", response_class=HTMLResponse)
 async def edit_product_page(request: Request, product_id: str, db: Session = Depends(get_db)):
     if "user_id" not in request.session:
@@ -311,7 +302,7 @@ async def edit_product_page(request: Request, product_id: str, db: Session = Dep
 @app.post("/edit-product/{product_id}", response_class=HTMLResponse)
 async def edit_product_submit(
     request: Request, product_id: str, name: str = Form(...), sku: str = Form(None), 
-    category_id: str = Form(None), unit: str = Form(...), min_stock: int = Form(...), 
+    category_id: str = Form(None), unit: str = Form(...), min_stock: int = Form(..., ge=0), 
     location: str = Form(None), db: Session = Depends(get_db)
 ):
     if "user_id" not in request.session:
@@ -340,7 +331,6 @@ async def edit_product_submit(
     
     return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- حذف محصول ---
 @app.post("/delete-product/{product_id}")
 async def delete_product_submit(request: Request, product_id: str, db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
     if "user_id" not in request.session:
@@ -357,7 +347,6 @@ async def delete_product_submit(request: Request, product_id: str, db: Session =
     db.commit()
     return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- عملیات انبار ---
 @app.get("/inventory-action/{product_id}/{action_type}", response_class=HTMLResponse)
 async def inventory_action_page(request: Request, product_id: str, action_type: str, db: Session = Depends(get_db)):
     if "user_id" not in request.session:
@@ -371,7 +360,7 @@ async def inventory_action_page(request: Request, product_id: str, action_type: 
 @app.post("/inventory-action/{product_id}/{action_type}", response_class=HTMLResponse)
 async def inventory_action_submit(
     request: Request, product_id: str, action_type: str, 
-    quantity: int = Form(...), note: str = Form(None), db: Session = Depends(get_db)
+    quantity: int = Form(..., gt=0), note: str = Form(None), db: Session = Depends(get_db)
 ):
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
@@ -391,7 +380,6 @@ async def inventory_action_submit(
     db.commit()
     return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
-# --- صفحه گزارش‌ها ---
 @app.get("/reports-page", response_class=HTMLResponse)
 async def reports_page(request: Request, start_date: str = "", end_date: str = "", db: Session = Depends(get_db)):
     if "user_id" not in request.session:
@@ -417,7 +405,6 @@ async def reports_page(request: Request, start_date: str = "", end_date: str = "
         context={"low_stock_products": low_stock, "transactions": transactions, "start_date": start_date, "end_date": end_date}
     )
 
-# --- خروجی CSV ---
 @app.get("/export-low-stock")
 async def export_low_stock(db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
     low_stock = db.query(Product).filter(Product.Quantity < Product.MinStock, Product.IsDeleted == False).all()
@@ -442,7 +429,6 @@ async def export_transactions(db: Session = Depends(get_db), admin: bool = Depen
     output.seek(0)
     return StreamingResponse(iter([output.getvalue()]), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=transactions_report.csv"})
 
-# --- خروجی PDF زیبا برای محصولات کم‌موجود ---
 @app.get("/export-low-stock-pdf")
 async def export_low_stock_pdf(db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
     low_stock = db.query(Product).filter(Product.Quantity < Product.MinStock, Product.IsDeleted == False).all()
@@ -476,7 +462,6 @@ async def export_low_stock_pdf(db: Session = Depends(get_db), admin: bool = Depe
     buffer.seek(0)
     return StreamingResponse(buffer, media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=low_stock_report.pdf"})
 
-# --- خروجی PDF زیبا برای تراکنش‌ها ---
 @app.get("/export-transactions-pdf")
 async def export_transactions_pdf(db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
     transactions = db.query(Transaction).order_by(Transaction.CreatedAt.desc()).all()
@@ -510,7 +495,6 @@ async def export_transactions_pdf(db: Session = Depends(get_db), admin: bool = D
     buffer.seek(0)
     return StreamingResponse(buffer, media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=transactions_report.pdf"})
 
-# --- مدیریت خطاها ---
 @app.exception_handler(status.HTTP_404_NOT_FOUND)
 async def not_found_exception_handler(request: Request, exc: HTTPException):
     return templates.TemplateResponse(

@@ -3,14 +3,14 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Product, Transaction
 from app.auth_utils import get_current_user
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from uuid import UUID
 
 router = APIRouter(prefix="/inventory", tags=["Inventory"])
 
 class InventoryAction(BaseModel):
     product_id: UUID
-    quantity: int
+    quantity: int = Field(..., gt=0)
     note: str = ""
     created_by: UUID
 
