@@ -504,6 +504,42 @@ async def export_transactions_pdf(db: Session = Depends(get_db), admin: bool = D
     buffer.seek(0)
     return StreamingResponse(buffer, media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=transactions_report.pdf"})
 
+# --- Danger Zone: حذف کامل همه محصولات ---
+@app.get("/danger-zone", response_class=HTMLResponse)
+async def danger_zone_page(request: Request, admin: bool = Depends(require_admin)):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    return templates.TemplateResponse(request=request, name="danger_zone.html", context={})
+
+@app.post("/danger-zone/confirm", response_class=HTMLResponse)
+async def danger_zone_confirm(
+    request: Request, password: str = Form(...), db: Session = Depends(get_db), admin: bool = Depends(require_admin)
+):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    
+    user = db.query(User).filter(User.Id == request.session.get("user_id")).first()
+    if not user or not pwd_context.verify(password, user.PasswordHash):
+        return templates.TemplateResponse(
+            request=request, name="danger_zone.html", 
+            context={"error": "رمز عبور ادمین اشتباه است!"}
+        )
+    
+    return templates.TemplateResponse(request=request, name="danger_zone_confirm.html", context={})
+
+@app.post("/danger-zone/execute")
+async def danger_zone_execute(request: Request, db: Session = Depends(get_db), admin: bool = Depends(require_admin)):
+    if "user_id" not in request.session:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    
+    # Soft Delete همه محصولات
+    products = db.query(Product).filter(Product.IsDeleted == False).all()
+    for p in products:
+        p.IsDeleted = True
+    db.commit()
+    
+    return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+
 @app.exception_handler(status.HTTP_404_NOT_FOUND)
 async def not_found_exception_handler(request: Request, exc: HTTPException):
     return templates.TemplateResponse(

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}تایید نهایی{% endblock %}
+
+{% block content %}
+<div class="welcome-card" style="max-width: 600px; margin: 0 auto; border: 2px solid #c0392b;">
+    <h2 style="color: #c0392b;">⚠️ تایید نهایی</h2>
+    <p style="font-size: 18px;">آیا <strong>مطمئنید</strong> که می‌خواهید <strong>همه محصولات</strong> را حذف کنید؟</p>
+    <p style="color: #c0392b;">این عملیات غیرقابل بازگشت است!</p>
+
+    <form action="/danger-zone/execute" method="POST" style="text-align: center; margin-top: 30px;">
+        <button type="submit" style="padding: 15px 30px; background-color: #c0392b; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 18px; font-weight: bold;">🗑️ بله، همه محصولات را حذف کن</button>
+    </form>
+    <div style="text-align: center; margin-top: 20px;">
+        <a href="/dashboard" style="color: #7f8c8d; text-decoration: none;">لغو و بازگشت به داشبورد</a>
+    </div>
+</div>
+{% endblock %}

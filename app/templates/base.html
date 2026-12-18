@@ -18,6 +18,11 @@
             <a href="/categories">دسته‌بندی‌ها</a> |
             <a href="/reports-page">گزارش‌ها</a> |
             <a href="/users">کاربران</a> |
+
+            {% if request.session.get('role') == 'admin' %}
+                <a href="/danger-zone" style="color: #e74c3c !important;">⚠️ Danger Zone</a> |
+            {% endif %}
+
             {% if request.session.get('user_id') %}
                 <a href="/logout" style="color: #f1c40f !important;">🚪 خروج</a>
             {% else %}
