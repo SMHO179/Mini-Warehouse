@@ -246,8 +246,15 @@ async def delete_user(request: Request, user_id: str, db: Session = Depends(get_
     if str(user.Id) == request.session.get("user_id"):
         raise HTTPException(status_code=400, detail="شما نمی‌توانید حساب کاربری خودتان را حذف کنید.")
     
-    db.delete(user)
-    db.commit()
+    try:
+        db.delete(user)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        user.IsActive = False
+        db.commit()
+        return RedirectResponse(url="/users", status_code=status.HTTP_303_SEE_OTHER)
+    
     return RedirectResponse(url="/users", status_code=status.HTTP_303_SEE_OTHER)
 
 @app.get("/add-product", response_class=HTMLResponse)
