@@ -320,7 +320,10 @@ async def edit_product_submit(
         raise HTTPException(status_code=404, detail="محصول پیدا نشد")
     
     product.Name = name
-    product.Sku = sku if sku and sku.strip() != "" else None
+    # --- اگر SKU خالی بود، یک کد یکتا تولید کن ---
+    if not sku or sku.strip() == "":
+        sku = f"AUTO-{str(uuid.uuid4())[:8].upper()}"
+    product.Sku = sku
     product.CategoryId = category_id if category_id else None
     product.Unit = unit
     product.MinStock = min_stock
@@ -504,7 +507,7 @@ async def export_transactions_pdf(db: Session = Depends(get_db), admin: bool = D
     buffer.seek(0)
     return StreamingResponse(buffer, media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=transactions_report.pdf"})
 
-# --- Danger Zone: حذف کامل همه محصولات ---
+# --- Danger Zone ---
 @app.get("/danger-zone", response_class=HTMLResponse)
 async def danger_zone_page(request: Request, admin: bool = Depends(require_admin)):
     if "user_id" not in request.session:
@@ -532,7 +535,6 @@ async def danger_zone_execute(request: Request, db: Session = Depends(get_db), a
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
     
-    # Soft Delete همه محصولات
     products = db.query(Product).filter(Product.IsDeleted == False).all()
     for p in products:
         p.IsDeleted = True
