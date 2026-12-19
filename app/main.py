@@ -320,7 +320,6 @@ async def edit_product_submit(
         raise HTTPException(status_code=404, detail="محصول پیدا نشد")
     
     product.Name = name
-    # --- اگر SKU خالی بود، یک کد یکتا تولید کن ---
     if not sku or sku.strip() == "":
         sku = f"AUTO-{str(uuid.uuid4())[:8].upper()}"
     product.Sku = sku
@@ -361,6 +360,11 @@ async def delete_product_submit(request: Request, product_id: str, db: Session =
 async def inventory_action_page(request: Request, product_id: str, action_type: str, db: Session = Depends(get_db)):
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    
+    # --- اعتبارسنجی action_type ---
+    if action_type not in ["IN", "OUT"]:
+        raise HTTPException(status_code=400, detail="نوع عملیات نامعتبر است.")
+    
     product = db.query(Product).filter(Product.Id == product_id, Product.IsDeleted == False).first()
     if not product:
         raise HTTPException(status_code=404, detail="محصول پیدا نشد")
@@ -374,6 +378,10 @@ async def inventory_action_submit(
 ):
     if "user_id" not in request.session:
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    
+    # --- اعتبارسنجی action_type ---
+    if action_type not in ["IN", "OUT"]:
+        raise HTTPException(status_code=400, detail="نوع عملیات نامعتبر است.")
     
     product = db.query(Product).filter(Product.Id == product_id, Product.IsDeleted == False).with_for_update().first()
     if not product:
@@ -507,7 +515,6 @@ async def export_transactions_pdf(db: Session = Depends(get_db), admin: bool = D
     buffer.seek(0)
     return StreamingResponse(buffer, media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=transactions_report.pdf"})
 
-# --- Danger Zone ---
 @app.get("/danger-zone", response_class=HTMLResponse)
 async def danger_zone_page(request: Request, admin: bool = Depends(require_admin)):
     if "user_id" not in request.session:
